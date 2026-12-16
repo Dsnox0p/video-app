@@ -20,7 +20,7 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
     private val consent = activity.registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         val action = pending
         pending = null
-        if (it.resultCode == ComponentActivity.RESULT_OK) action?.invoke()
+        if (it.resultCode == android.app.Activity.RESULT_OK) action?.invoke()
     }
 
     fun menu(video: Video) {
