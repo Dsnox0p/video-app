@@ -32,4 +32,8 @@ object Logic {
                 t / 3600000, t / 60000 % 60, t / 1000 % 60, sep, t % 1000)
         }
     }
+
+    /** Newest first, without duplicates, at most limit entries. */
+    fun pushRecent(list: List<String>, item: String, limit: Int): List<String> =
+        (listOf(item) + list.filter { it != item }).take(limit)
 }

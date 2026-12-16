@@ -24,4 +24,9 @@ class LogicTest {
         assertEquals("1\n00:00:02,000 --> 00:00:03,500\nHello 00:00:01,500", Logic.shiftSubtitles(srt, 500))
         assertEquals("1\n00:00:00,000 --> 00:00:01,000\nHello 00:00:01,500", Logic.shiftSubtitles(srt, -2000))
     }
+
+    @Test fun recentListKeepsNewestFirst() {
+        assertEquals(listOf("b", "a"), Logic.pushRecent(listOf("a", "b"), "b", 5))
+        assertEquals(listOf("c", "a"), Logic.pushRecent(listOf("a", "b"), "c", 2))
+    }
 }

@@ -103,6 +103,14 @@ class MainActivity : ComponentActivity() {
             nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         }
 
+        val music = label("Music", 14f).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(16), 0, dp(16))
+            setTextColor(MUTED)
+            setOnClickListener { startActivity(Intent(context, MusicActivity::class.java)) }
+        }
+        nav.addView(music, LinearLayout.LayoutParams(0, -2, 1f))
+
         root.addView(header)
         root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), 0, dp(10), 0) })
         root.addView(status)

@@ -2,6 +2,7 @@ package com.dsnox.aurix
 
 import android.app.AlertDialog
 import android.app.PictureInPictureParams
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -25,11 +26,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import java.io.File
@@ -75,6 +79,7 @@ class PlayerActivity : ComponentActivity() {
             gravity = Gravity.END
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }
+        button("Background") { background() }
         button("Speed") { chooseSpeed() }
         button("Audio") { chooseAudio() }
         button("Subtitle") { subtitleMenu() }
@@ -179,6 +184,30 @@ class PlayerActivity : ComponentActivity() {
             }
             true
         }
+    }
+
+    /** Hands the sound of this video to the music service and closes the video screen. */
+    private fun background() {
+        val p = player ?: return
+        val id = p.currentMediaItem?.mediaId ?: return
+        val position = p.currentPosition
+        val title = PlayQueue.videos.firstOrNull { it.uri.toString() == id }?.name ?: "Video"
+        val token = SessionToken(this, ComponentName(this, MusicService::class.java))
+        val future = MediaController.Builder(this, token).buildAsync()
+        future.addListener({
+            val controller = future.get()
+            p.pause()
+            controller.setMediaItem(MediaItem.Builder().setMediaId(id).setUri(id)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build()).build(), position)
+            controller.setPlaybackSpeed(speed)
+            controller.prepare()
+            controller.play()
+            // Give the service a moment to take over before this connection closes.
+            view.postDelayed({
+                MediaController.releaseFuture(future)
+                finish()
+            }, 500)
+        }, mainExecutor)
     }
 
     private fun chooseSpeed() {
