@@ -1,0 +1,99 @@
+package com.dsnox.aurix
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.recyclerview.widget.RecyclerView
+import coil.load
+import coil.request.videoFrameMillis
+
+val ACCENT = Color.parseColor("#8B7CFF")
+val CARD = Color.parseColor("#1B1630")
+val MUTED = Color.parseColor("#9C95B8")
+
+fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+fun Context.rounded(color: Int, radius: Int) = GradientDrawable().apply {
+    setColor(color)
+    cornerRadius = dp(radius).toFloat()
+}
+
+fun Context.label(text: String, sp: Float = 14f, color: Int = Color.WHITE) = TextView(this).apply {
+    this.text = text
+    textSize = sp
+    setTextColor(color)
+}
+
+class Row(val title: String, val subtitle: String, val video: Video?, val folder: String?)
+
+class RowAdapter(
+    private val open: (Row) -> Unit,
+    private val menu: (Video) -> Unit,
+) : RecyclerView.Adapter<RowAdapter.Holder>() {
+    private var rows = listOf<Row>()
+
+    fun submit(list: List<Row>) {
+        rows = list
+        notifyDataSetChanged()
+    }
+
+    class Holder(val root: LinearLayout, val thumb: ImageView, val title: TextView,
+                 val sub: TextView, val more: TextView) : RecyclerView.ViewHolder(root)
+
+    override fun getItemCount() = rows.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, type: Int): Holder {
+        val c = parent.context
+        val root = LinearLayout(c).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = c.rounded(CARD, 14)
+            setPadding(c.dp(8), c.dp(8), c.dp(4), c.dp(8))
+            layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(c.dp(10), c.dp(5), c.dp(10), c.dp(5)) }
+        }
+        val thumb = ImageView(c).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = c.rounded(Color.parseColor("#2A2348"), 10)
+            clipToOutline = true
+        }
+        val title = c.label("", 15f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        val sub = c.label("", 12f, MUTED)
+        val texts = LinearLayout(c).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(c.dp(12), 0, c.dp(4), 0)
+            addView(title)
+            addView(sub)
+        }
+        val more = c.label("⋮", 22f, MUTED).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Options"
+        }
+        root.addView(thumb, LinearLayout.LayoutParams(c.dp(112), c.dp(68)))
+        root.addView(texts, LinearLayout.LayoutParams(0, -2, 1f))
+        root.addView(more, LinearLayout.LayoutParams(c.dp(40), c.dp(48)))
+        return Holder(root, thumb, title, sub, more)
+    }
+
+    override fun onBindViewHolder(h: Holder, position: Int) {
+        val row = rows[position]
+        h.title.text = row.title
+        h.sub.text = row.subtitle
+        val video = row.video
+        h.more.visibility = if (video == null) ViewGroup.GONE else ViewGroup.VISIBLE
+        h.more.setOnClickListener { video?.let(menu) }
+        if (video == null) {
+            h.thumb.load(null as String?)
+            h.thumb.scaleType = ImageView.ScaleType.CENTER
+            h.thumb.setImageResource(android.R.drawable.ic_menu_slideshow)
+        } else {
+            h.thumb.scaleType = ImageView.ScaleType.CENTER_CROP
+            h.thumb.load(video.uri) { videoFrameMillis(1000) }
+        }
+        h.root.setOnClickListener { open(row) }
+    }
+}

@@ -16,8 +16,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: unzip -o project.zip
-      - run: gradle assembleDebug --no-daemon
-      - run: gh release create "build-${{ github.run_number }}" app/build/outputs/apk/debug/app-debug.apk --title "APK ${{ github.run_number }}" --notes "Test build"
+      # Reuse one test signing key so a new APK can install over the previous one.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
+      - run: gradle testDebugUnitTest assembleDebug --no-daemon
+      - run: cp app/build/outputs/apk/debug/app-debug.apk aurix-player.apk
+      - run: gh release create "build-${{ github.run_number }}" aurix-player.apk --target "${{ github.sha }}" --title "Aurix Player ${{ github.run_number }}" --notes "Test build"
         env:
           GH_TOKEN: ${{ github.token }}
