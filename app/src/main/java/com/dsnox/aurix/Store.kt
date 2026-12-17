@@ -11,6 +11,28 @@ class Store(context: Context) {
     fun saveList(name: String, uris: List<String>) = lists.edit().putString(name, uris.joinToString("\n")).apply()
     fun deleteList(name: String) = lists.edit().remove(name).apply()
 
+    private val marks = context.getSharedPreferences("bookmarks", Context.MODE_PRIVATE)
+
+    fun bookmarks(uri: String): List<Long> =
+        (marks.getString(uri, "") ?: "").split(',').mapNotNull { it.toLongOrNull() }.sorted()
+    fun saveBookmarks(uri: String, list: List<Long>) {
+        if (list.isEmpty()) marks.edit().remove(uri).apply()
+        else marks.edit().putString(uri, list.distinct().sorted().joinToString(",")).apply()
+    }
+
+    /** Favourites are an ordinary playlist, so they show up in the Playlist tab. */
+    fun isFavorite(uri: String) = uri in tracks("Favorites")
+    fun toggleFavorite(uri: String): Boolean {
+        val now = tracks("Favorites")
+        return if (uri in now) {
+            if (now.size == 1) deleteList("Favorites") else saveList("Favorites", now - uri)
+            false
+        } else {
+            saveList("Favorites", now + uri)
+            true
+        }
+    }
+
     private val positions = context.getSharedPreferences("positions", Context.MODE_PRIVATE)
     private val history = context.getSharedPreferences("history", Context.MODE_PRIVATE)
 
