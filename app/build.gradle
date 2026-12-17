@@ -10,8 +10,8 @@ android {
         minSdk 26
         targetSdk 35
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        versionCode 6
-        versionName '0.6'
+        versionCode 7
+        versionName '0.7'
     }
     signingConfigs {
         debug {
@@ -23,6 +23,24 @@ android {
                 keyAlias 'androiddebugkey'
                 keyPassword 'android'
             }
+        }
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // Testing builds use Google's public test ads, so nobody can click real ads by mistake.
+        debug {
+            manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
+            buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-3940256099942544/6300978111"'
+            buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-3940256099942544/1033173712"'
+            buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
+            buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-3940256099942544/9257395921"'
+        }
+        release {
+            manifestPlaceholders = [admobAppId: 'ca-app-pub-2753919919349152~5622744068']
+            buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-2753919919349152/3725365155"'
+            buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-2753919919349152/1973299788"'
+            buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-2753919919349152/5800864158"'
+            buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-2753919919349152/7061974934"'
         }
     }
     compileOptions {

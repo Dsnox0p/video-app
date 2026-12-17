@@ -1,6 +1,9 @@
 package com.dsnox.aurix
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
+import android.os.SystemClock
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
@@ -11,7 +14,33 @@ class AurixApp : Application(), ImageLoaderFactory {
         super.onCreate()
         Themes.load(this)
         Thread { MobileAds.initialize(this) }.start()
+        watchAppOpen()
     }
+
+    /** Counts visible screens to notice a return from the background. Vault and player never get this ad. */
+    private fun watchAppOpen() = registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+        private var visible = 0
+        private var leftAt = 0L
+        private var rotating = false
+
+        override fun onActivityStarted(activity: Activity) {
+            if (visible++ > 0 || rotating) return
+            val main = activity is MainActivity || activity is MusicActivity ||
+                activity is GameActivity || activity is MeActivity
+            if (main) Ads.appOpen(activity, if (leftAt == 0L) 0 else SystemClock.elapsedRealtime() - leftAt)
+        }
+
+        override fun onActivityStopped(activity: Activity) {
+            rotating = activity.isChangingConfigurations
+            if (--visible == 0 && !rotating) leftAt = SystemClock.elapsedRealtime()
+        }
+
+        override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, out: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
+    })
 
     override fun newImageLoader() = ImageLoader.Builder(this)
         .components { add(VideoFrameDecoder.Factory()) }

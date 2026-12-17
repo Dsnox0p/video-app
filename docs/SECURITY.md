@@ -12,7 +12,7 @@
 ## Coins and ads
 - There is no server. The ledger is signed on the device, which stops simple editing but not a rooted phone or a
   modified APK. Clearing app data resets coins.
-- Ad unit IDs are Google test IDs.
+- Debug builds (the ones published so far) use Google test ads. The real AdMob IDs are used only by release builds.
 
 ## Before publishing
 - Builds are debug builds signed with a test key kept in the GitHub Actions cache (builds up to 10 each had a

@@ -79,4 +79,8 @@ object Logic {
     }
 
     fun folderName(path: String): String = path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { "Storage" }
+
+    /** App open ads: only after really being away, not too often, and not with a stale ad. */
+    fun appOpenAllowed(away: Long, sinceShown: Long, adAge: Long, minAway: Long, gap: Long): Boolean =
+        away >= minAway && sinceShown >= gap && adAge < 4 * 60 * 60_000L
 }

@@ -1,6 +1,6 @@
 package com.dsnox.aurix
 
-/** All coin and ad values in one place. The ad unit IDs are Google's public TEST IDs. */
+/** All coin and ad values in one place. Ad unit IDs are set per build type in app/build.gradle. */
 object Config {
     const val REWARD_COINS = 10
     const val BASIC_PRICE = 100
@@ -9,7 +9,6 @@ object Config {
     const val AD_FREE_MINUTES = 30
     const val INTERSTITIAL_GAP_MS = 3 * 60_000L
 
-    const val BANNER_ID = "ca-app-pub-3940256099942544/6300978111"
-    const val INTERSTITIAL_ID = "ca-app-pub-3940256099942544/1033173712"
-    const val REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
+    const val APP_OPEN_GAP_MS = 30 * 60_000L
+    const val APP_OPEN_MIN_AWAY_MS = 30_000L
 }

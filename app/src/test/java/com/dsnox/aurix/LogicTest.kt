@@ -52,4 +52,11 @@ class LogicTest {
         assertEquals("", Logic.resolution(0, 0))
         assertEquals("Movies", Logic.folderName("/storage/emulated/0/Movies/a.mp4"))
     }
+
+    @Test fun appOpenAdRespectsLimits() {
+        assertEquals(true, Logic.appOpenAllowed(40_000, 2_000_000, 1000, 30_000, 1_800_000))
+        assertEquals(false, Logic.appOpenAllowed(5_000, 2_000_000, 1000, 30_000, 1_800_000))
+        assertEquals(false, Logic.appOpenAllowed(40_000, 60_000, 1000, 30_000, 1_800_000))
+        assertEquals(false, Logic.appOpenAllowed(40_000, 2_000_000, 15_000_000, 30_000, 1_800_000))
+    }
 }

@@ -28,7 +28,7 @@ jobs:
             -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           echo "AURIX_KEYSTORE=$HOME/aurix-signing/test.keystore" >> "$GITHUB_ENV"
-      - run: gradle testDebugUnitTest assembleDebug --no-daemon
+      - run: gradle testDebugUnitTest assembleDebug compileReleaseKotlin processReleaseMainManifest --no-daemon
       - name: Show signing certificate
         run: keytool -list -keystore "$AURIX_KEYSTORE" -storepass android
       - run: cp app/build/outputs/apk/debug/app-debug.apk aurix-player.apk
