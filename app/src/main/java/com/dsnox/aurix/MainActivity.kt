@@ -192,15 +192,7 @@ class MainActivity : ComponentActivity() {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(4), dp(8), dp(4), 0)
         listOf("Video", "Folder", "Playlist").forEachIndexed { i, name ->
-            addView(FrameLayout(context).apply {
-                setPadding(dp(12), dp(10), dp(12), 0)
-                addView(context.label(name, 17f, if (i == tab) ACCENT else TEXT).apply {
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    maxLines = 1
-                    setPadding(0, 0, 0, dp(10))
-                })
-                addView(View(context).apply { background = rounded(if (i == tab) ACCENT else 0, 2) },
-                    FrameLayout.LayoutParams(-1, dp(3), Gravity.BOTTOM))
+            addView(context.tabLabel(name, i == tab).apply {
                 setOnClickListener { tab = i; folder = null; render() }
             })
         }

@@ -97,3 +97,16 @@ class RowAdapter(
         h.root.setOnClickListener { open(row) }
     }
 }
+
+/** A tab title; the selected one has a green line under the text. */
+fun Context.tabLabel(text: String, selected: Boolean, sp: Float = 17f) = label(text, sp, if (selected) ACCENT else Color.WHITE).apply {
+    typeface = android.graphics.Typeface.DEFAULT_BOLD
+    maxLines = 1
+    gravity = Gravity.CENTER
+    setPadding(dp(12), dp(10), dp(12), dp(10))
+    if (selected) background = android.graphics.drawable.LayerDrawable(
+        arrayOf<android.graphics.drawable.Drawable>(android.graphics.drawable.ColorDrawable(ACCENT))).apply {
+        setLayerGravity(0, Gravity.BOTTOM)
+        setLayerHeight(0, dp(3))
+    }
+}

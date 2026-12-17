@@ -231,14 +231,7 @@ class VaultActivity : ComponentActivity() {
         setPadding(0, dp(4), 0, dp(4))
         listOf("VIDEO", "MUSIC").forEachIndexed { i, name ->
             val on = (i == 1) == music
-            addView(FrameLayout(context).apply {
-                addView(context.label(name, 16f, if (on) ACCENT else TEXT).apply {
-                    typeface = Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    setPadding(0, dp(12), 0, dp(12))
-                })
-                addView(View(context).apply { background = rounded(if (on) ACCENT else 0, 2) },
-                    FrameLayout.LayoutParams(-1, dp(3), Gravity.BOTTOM))
+            addView(context.tabLabel(name, on, 16f).apply {
                 setOnClickListener { music = i == 1; list() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
