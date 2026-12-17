@@ -1,14 +1,17 @@
 package com.dsnox.aurix
 
+import android.Manifest
 import android.content.ContentValues
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
@@ -16,6 +19,10 @@ import java.io.ByteArrayOutputStream
 /** Runs on an emulator: real Android Keystore, MediaStore and screens. */
 @RunWith(AndroidJUnit4::class)
 class DeviceTest {
+    @get:Rule val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO,
+        Manifest.permission.POST_NOTIFICATIONS)
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val data = ByteArray(3_000_000) { (it % 253).toByte() }
 
@@ -27,7 +34,7 @@ class DeviceTest {
             put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/AurixTest/")
         })!!.also { uri -> context.contentResolver.openOutputStream(uri)!!.use { it.write(data) } }
 
-    @Test fun vaultEncryptsAndRestores() {
+    @Test(timeout = 180_000) fun vaultEncryptsAndRestores() {
         val vault = Vault(context)
         val source = video("vault-test.mp4")
         val item = vault.add(source) {}
@@ -40,7 +47,7 @@ class DeviceTest {
         assertTrue(vault.items().none { it.id == item.id })
     }
 
-    @Test fun pinLocksAfterFiveWrongTries() {
+    @Test(timeout = 180_000) fun pinLocksAfterFiveWrongTries() {
         val vault = Vault(context)
         vault.setPin("1234")
         assertTrue(vault.checkPin("1234"))
@@ -49,7 +56,7 @@ class DeviceTest {
         assertTrue(vault.waitSeconds() > 0)
     }
 
-    @Test fun walletRejectsEditsAndSpendsCorrectly() {
+    @Test(timeout = 180_000) fun walletRejectsEditsAndSpendsCorrectly() {
         val prefs = context.getSharedPreferences("wallet", 0)
         prefs.edit().clear().commit()
         val wallet = Wallet(context)
@@ -67,7 +74,7 @@ class DeviceTest {
         assertEquals(0, wallet.balance())
     }
 
-    @Test fun everyScreenOpens() {
+    @Test(timeout = 180_000) fun everyScreenOpens() {
         listOf(HomeActivity::class.java, MainActivity::class.java, MusicActivity::class.java,
             VaultActivity::class.java, ThemesActivity::class.java, CoinsActivity::class.java,
             SettingsActivity::class.java, FilesActivity::class.java, GameActivity::class.java,
