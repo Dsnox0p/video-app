@@ -4,8 +4,8 @@
 JVM tests: time/size formatting, resume position, subtitle shifting, recent list, ad-free expiry and clock rollback,
 2048 moves, vault encryption (round trip, seek, changed byte, truncated file, short source).
 
-Android 14 emulator (12 tests): vault encrypt, read back and restore with real Keystore and MediaStore; PIN lockout;
-coin ledger (earn, spend, tamper rejection); each of the 9 main screens opens without crashing
+Android 14 emulator (19 tests): vault encrypt, read back and restore with real Keystore and MediaStore; PIN lockout;
+coin ledger (earn, spend, tamper rejection); the main screens and settings pages open, a short clip opens in the player, audio is extracted from it
 (with system animations off).
 
 ## Not tested yet - needs a real phone
