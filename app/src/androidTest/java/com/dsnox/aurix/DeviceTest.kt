@@ -25,6 +25,8 @@ class DeviceTest {
         Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO,
         Manifest.permission.POST_NOTIFICATIONS)
 
+    @org.junit.Before fun adsOff() { Ads.enabled = false }
+
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val data = ByteArray(3_000_000) { (it % 253).toByte() }
 
@@ -90,7 +92,7 @@ class DeviceTest {
     }
 
     /** Not a check: saves pictures of the main screens so the design can be reviewed. */
-    @Test(timeout = 150_000) fun savesScreenshots() {
+    @Test(timeout = 240_000) fun savesScreenshots() {
         val store = Store(context)
         val seeded = listOf("Camera", "Telegram", "Movies", "WhatsApp Video").mapIndexed { i, folder ->
             val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
@@ -118,22 +120,21 @@ class DeviceTest {
                     Thread.sleep(1200)
                 }
                 val picture = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-                val target = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    ContentValues().apply {
-                        put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
-                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/NovaShots/")
-                    })!!
-                context.contentResolver.openOutputStream(target)!!.use {
-                    picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-                }
+                val small = android.graphics.Bitmap.createScaledBitmap(picture, 300, picture.height * 300 / picture.width, true)
+                val bytes = ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, it) }
+                val text = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+                val parts = text.chunked(3000)
+                parts.forEachIndexed { i, part -> android.util.Log.i("NOVASHOT", "$name ${i + 1}/${parts.size} $part") }
             }
         }
         shot("1-video", MainActivity::class.java)
         shot("2-folder", MainActivity::class.java, tab = "Folder")
         shot("3-me", MeActivity::class.java)
-        shot("4-history", HistoryActivity::class.java)
-        shot("5-about", SettingsActivity::class.java, page = "about")
+        shot("4-vault", VaultActivity::class.java)
+        shot("5-themes", ThemesActivity::class.java)
+        shot("6-settings", SettingsActivity::class.java)
+        shot("7-about", SettingsActivity::class.java, page = "about")
+        shot("8-history", HistoryActivity::class.java)
         seeded.forEach { context.contentResolver.delete(it, null, null) }
         store.clearHistory()
     }

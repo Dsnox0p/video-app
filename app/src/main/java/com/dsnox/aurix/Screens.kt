@@ -58,3 +58,23 @@ fun Activity.button(text: String, click: () -> Unit) = label(text, 15f).apply {
 }
 
 fun Activity.message(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+
+/** A settings-style row: icon, name, optional second line and a trailing view (arrow by default). */
+fun Activity.row(icon: Int, name: String, sub: String? = null, trailing: android.view.View? = null,
+                 click: (() -> Unit)? = null) = LinearLayout(this).apply {
+    gravity = Gravity.CENTER_VERTICAL
+    minimumHeight = dp(64)
+    setPadding(dp(8), dp(8), dp(8), dp(8))
+    addView(ImageView(context).apply {
+        setImageResource(icon)
+        imageTintList = android.content.res.ColorStateList.valueOf(TEXT)
+    }, LinearLayout.LayoutParams(dp(26), dp(26)))
+    addView(LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), 0, dp(8), 0)
+        addView(context.label(name, 17f))
+        if (sub != null) addView(context.label(sub, 12f, MUTED))
+    }, LinearLayout.LayoutParams(0, -2, 1f))
+    addView(trailing ?: context.label("›", 24f, MUTED))
+    if (click != null) setOnClickListener { click() }
+}

@@ -15,7 +15,7 @@ class AurixApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Themes.load(this)
-        Thread { MobileAds.initialize(this) { Ads.ready = true } }.start()
+        Thread { MobileAds.initialize(this) { Ads.sdkReady() } }.start()
         watchAppOpen()
     }
 
@@ -30,10 +30,11 @@ class AurixApp : Application(), ImageLoaderFactory {
             val main = activity is MainActivity || activity is MusicActivity ||
                 activity is GameActivity || activity is MeActivity
             if (!main) return
-            val away = if (leftAt == 0L) 0 else SystemClock.elapsedRealtime() - leftAt
+            val cold = leftAt == 0L
+            val away = if (cold) 0 else SystemClock.elapsedRealtime() - leftAt
             // Posted so that ad work never runs inside the screen's own start-up.
             Handler(Looper.getMainLooper()).post {
-                if (!activity.isFinishing && !activity.isDestroyed) Ads.appOpen(activity, away)
+                if (!activity.isFinishing && !activity.isDestroyed) Ads.appOpen(activity, away, cold)
             }
         }
 

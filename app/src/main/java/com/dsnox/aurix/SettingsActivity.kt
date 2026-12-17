@@ -37,17 +37,17 @@ class SettingsActivity : ComponentActivity() {
 
     private fun menu() {
         content.addView(title("Settings"))
-        listOf(
-            "general" to "General\nHistory, permissions",
-            "video" to "Video\nPlayback, gestures, orientation",
-            "audio" to "Audio\nDuration filter, folders",
-            "about" to "About Us\nVersion, privacy",
-        ).forEach { (page, text) ->
-            content.addView(button(text) {
-                startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", page))
-            })
+        fun page(name: String) = startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", name))
+        content.addView(row(R.drawable.ic_settings, "General", "Language, History, permissions") { page("general") })
+        content.addView(row(R.drawable.ic_nav_video, "Video", "Playback, gestures, orientation") { page("video") })
+        content.addView(row(R.drawable.ic_nav_music, "Audio", "Duration filter, folders") { page("audio") })
+        val games = Switch(this).apply {
+            isChecked = prefs.on("games", true)
+            setOnCheckedChangeListener { _, on -> prefs.set("games", on) }
         }
-        toggle("games", "Games dikhao", "Band karne par game screen khali rahegi")
+        content.addView(row(R.drawable.ic_nav_game, "Game Center",
+            "Band karne par game screen khali rahegi", games) { games.toggle() })
+        content.addView(row(R.drawable.ic_info, "About Us", "Version, privacy") { page("about") })
     }
 
     private fun toggle(key: String, name: String, about: String, default: Boolean = true) {
@@ -157,16 +157,28 @@ class SettingsActivity : ComponentActivity() {
         content.addView(label("Nova Player ek video aur music player hai: gestures, subtitles, background play, " +
             "playlists, private vault, themes aur 2048 game. Ye free hai aur ads se chalta hai. " +
             "Koi VIP ya subscription nahi.", 15f).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
-        content.addView(button("Naya version dekho") {
+        fun card(icon: Int, text: String, click: () -> Unit) = content.addView(
+            row(icon, text, null, null, click).apply { background = rounded(CARD, 10) },
+            LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(5), 0, dp(5)) })
+        card(R.drawable.ic_update, "Check for update") {
             runCatching {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dsnox0p/video-app/releases")))
             }
-        })
-        content.addView(button("Privacy") {
+        }
+        card(R.drawable.ic_share, "Share Nova Player") {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
+                "Nova Player: https://github.com/Dsnox0p/video-app/releases")
+            startActivity(Intent.createChooser(send, "Share"))
+        }
+        card(R.drawable.ic_info, "Privacy") {
             AlertDialog.Builder(this).setTitle("Privacy")
                 .setMessage("Videos, gaane, history aur vault phone par hi rehte hain. Ads Google AdMob se aate hain, " +
                     "jo apne hisaab se device ki jaankari leta hai. Vault ka koi data ads ko nahi diya jaata.")
                 .setPositiveButton("OK", null).show()
+        }
+        content.addView(note("© 2026 Nova Player").apply {
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, dp(18), 0, 0)
         })
     }
 }

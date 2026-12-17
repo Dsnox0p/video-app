@@ -2,19 +2,27 @@ package com.dsnox.aurix
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.app.RecoverableSecurityException
+import android.content.ContentUris
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.provider.MediaStore
-import android.text.InputFilter
-import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
+import android.view.View
+import android.view.Window
 import android.view.WindowManager
-import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -24,30 +32,35 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlin.concurrent.thread
 
-/** PIN or fingerprint gate and the list of vault videos. No ads, history or thumbnails here. */
+/** PIN or fingerprint gate and the list of vault files. No ads, history or thumbnails here. */
 class VaultActivity : ComponentActivity() {
     private lateinit var vault: Vault
+    private lateinit var frame: FrameLayout
     private lateinit var root: LinearLayout
+    private var fab: View? = null
     private var unlocked = false
     private var busy = false
     private var leaving = false
+    private var music = false
     private var incoming: Uri? = null
-    private var moving: VaultItem? = null
     private var restoring: VaultItem? = null
+
+    /** Originals still to be deleted, each with the vault copy that stands in for it. */
+    private val pending = mutableListOf<Pair<Uri, VaultItem>>()
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         leaving = false
         if (it.resultCode == Activity.RESULT_OK) {
-            if (Build.VERSION.SDK_INT == 29) deleteOriginal() else moved()
-        } else keepOriginal()
+            if (Build.VERSION.SDK_INT == 29) deleteOriginals() else moved()
+        } else keepOriginals()
     }
 
-    private val create = registerForActivityResult(ActivityResultContracts.CreateDocument("video/*")) { uri ->
+    private val create = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
         leaving = false
         val item = restoring
         restoring = null
         if (uri != null && item != null) work("Restore ho raha hai", { p -> vault.restoreTo(item, uri, p) }) {
-            message("Video restore ho gaya")
+            message("File restore ho gayi")
         }
     }
 
@@ -56,8 +69,15 @@ class VaultActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         vault = Vault(this)
         incoming = intent.data
-        root = column()
-        themed(ScrollView(this).apply { fitsSystemWindows = true; addView(root) })
+        root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(110))
+        }
+        frame = FrameLayout(this).apply {
+            fitsSystemWindows = true
+            addView(ScrollView(context).apply { addView(root) }, FrameLayout.LayoutParams(-1, -1))
+        }
+        themed(frame)
         if (vault.hasPin) lockScreen() else newPin()
     }
 
@@ -75,50 +95,101 @@ class VaultActivity : ComponentActivity() {
         }
     }
 
-    private fun pinField(hintText: String) = EditText(this).apply {
-        hint = hintText
-        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-        filters = arrayOf(InputFilter.LengthFilter(8))
-        setTextColor(TEXT)
-        setHintTextColor(MUTED)
-        gravity = Gravity.CENTER
+    private fun clear() {
+        fab?.let { frame.removeView(it) }
+        fab = null
+        root.removeAllViews()
     }
 
-    private fun newPin() {
-        root.removeAllViews()
-        val first = pinField("Naya PIN (4-8 number)")
-        val second = pinField("PIN dobara")
-        root.addView(title("Private Vault"))
-        root.addView(note("PIN bhool gaye to vault ke videos wapas nahi milenge. App uninstall karne ya data " +
-            "clear karne se bhi vault ke videos hamesha ke liye chale jaate hain."))
-        root.addView(first)
-        root.addView(second)
-        root.addView(button("PIN set karo") {
-            val pin = first.text.toString()
-            when {
-                pin.length < 4 -> message("Kam se kam 4 number")
-                pin != second.text.toString() -> message("Dono PIN alag hain")
-                else -> {
-                    vault.setPin(pin)
-                    unlock()
+    // ---- PIN pad ----
+
+    private fun pinScreen(hint: String, fingerprint: Boolean, footer: String? = null, done: (String) -> Unit) {
+        clear()
+        root.addView(title("Privacy Folder"))
+        root.addView(label(hint, 16f).apply { gravity = Gravity.CENTER; setPadding(0, dp(28), 0, dp(16)) })
+        val typed = StringBuilder()
+        val boxes = (0 until 4).map {
+            label("", 26f).apply { gravity = Gravity.CENTER }
+        }
+        fun refresh() = boxes.forEachIndexed { i, box ->
+            box.text = if (i < typed.length) "●" else ""
+            box.background = GradientDrawable().apply {
+                setColor(CARD)
+                cornerRadius = dp(10).toFloat()
+                if (i == typed.length) setStroke(dp(2), ACCENT)
+            }
+        }
+        refresh()
+        root.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            boxes.forEach { addView(it, LinearLayout.LayoutParams(dp(56), dp(56)).apply { setMargins(dp(8), 0, dp(8), 0) }) }
+        })
+        fun press(digit: String) {
+            if (typed.length >= 4) return
+            typed.append(digit)
+            refresh()
+            if (typed.length == 4) {
+                val pin = typed.toString()
+                frame.postDelayed({
+                    typed.clear()
+                    refresh()
+                    done(pin)
+                }, 120)
+            }
+        }
+        root.addView(label("", 12f).apply { setPadding(0, dp(18), 0, 0) })
+        listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("", "0", "⌫")).forEach { keys ->
+            root.addView(LinearLayout(this).apply {
+                keys.forEach { key ->
+                    addView(label(key, 28f).apply {
+                        gravity = Gravity.CENTER
+                        contentDescription = if (key == "⌫") "Delete" else key
+                        if (key.isNotEmpty()) setOnClickListener {
+                            if (key == "⌫") {
+                                if (typed.isNotEmpty()) typed.deleteCharAt(typed.length - 1)
+                                refresh()
+                            } else press(key)
+                        }
+                    }, LinearLayout.LayoutParams(0, dp(72), 1f))
                 }
-            }
-        })
+            })
+        }
+        if (fingerprint && Build.VERSION.SDK_INT >= 28) {
+            root.addView(label("Fingerprint se kholo", 15f, ACCENT).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(18), 0, dp(8))
+                setOnClickListener { fingerprint() }
+            })
+        }
+        if (footer != null) root.addView(note(footer).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), 0) })
     }
 
-    private fun lockScreen() {
-        root.removeAllViews()
-        val pin = pinField("PIN")
-        root.addView(title("Vault locked"))
-        root.addView(pin)
-        root.addView(button("Kholo") {
-            when {
-                vault.waitSeconds() > 0 -> message("${vault.waitSeconds()} second ruko")
-                vault.checkPin(pin.text.toString()) -> unlock()
-                else -> message("Galat PIN")
+    private fun newPin() = pinScreen("Naya PIN banao (4 number)", false,
+        "PIN bhool gaye to vault ki files wapas nahi milengi. App uninstall karne ya data clear karne se bhi " +
+            "vault ki files hamesha ke liye chali jaati hain.") { first ->
+        pinScreen("PIN dobara daalo", false) { second ->
+            if (first == second) {
+                vault.setPin(first)
+                unlock()
+            } else {
+                message("Dono PIN alag hain")
+                newPin()
             }
-        })
-        if (Build.VERSION.SDK_INT >= 28) root.addView(button("Fingerprint se kholo") { fingerprint() })
+        }
+    }
+
+    private fun lockScreen() = pinScreen("Enter the PIN", true) { pin ->
+        when {
+            vault.waitSeconds() > 0 -> {
+                message("${vault.waitSeconds()} second ruko")
+                lockScreen()
+            }
+            vault.checkPin(pin) -> unlock()
+            else -> {
+                message("Galat PIN")
+                lockScreen()
+            }
+        }
     }
 
     private fun fingerprint() {
@@ -138,50 +209,200 @@ class VaultActivity : ComponentActivity() {
         list()
         incoming?.let { uri ->
             incoming = null
-            AlertDialog.Builder(this).setTitle("Vault mein move karein?")
-                .setMessage("Pehle encrypted copy banegi aur jaanchi jayegi, uske baad hi original delete hoga.")
-                .setPositiveButton("Move") { _, _ -> moveIn(uri) }
-                .setNegativeButton("Cancel", null).show()
+            confirmMove(listOf(uri))
+        }
+    }
+
+    private fun confirmMove(uris: List<Uri>) {
+        AlertDialog.Builder(this).setTitle("Vault mein move karein?")
+            .setMessage("Pehle encrypted copy banegi aur jaanchi jayegi, uske baad hi original delete hoga.")
+            .setPositiveButton("Move") { _, _ -> moveIn(uris) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    // ---- list ----
+
+    private fun tabs() = LinearLayout(this).apply {
+        setPadding(0, dp(4), 0, dp(4))
+        listOf("VIDEO", "MUSIC").forEachIndexed { i, name ->
+            val on = (i == 1) == music
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(0, dp(10), 0, dp(6))
+                addView(context.label(name, 16f, if (on) ACCENT else TEXT).apply { typeface = Typeface.DEFAULT_BOLD })
+                addView(View(context).apply { background = rounded(if (on) ACCENT else 0, 2) },
+                    LinearLayout.LayoutParams(dp(56), dp(3)).apply { topMargin = dp(6) })
+                setOnClickListener { music = i == 1; list() }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
         }
     }
 
     private fun list() {
-        root.removeAllViews()
-        val items = vault.items()
-        root.addView(title("Private Vault"))
-        root.addView(note(if (items.isEmpty()) "Vault khali hai. Video list mein ⋮ dabao, phir \"Vault mein bhejo\"."
-        else "${items.size} videos. App uninstall karne se pehle inhe restore kar lena."))
+        clear()
+        root.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(title("Privacy Folder"), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(iconButton(R.drawable.ic_settings, "PIN badlo") { newPin() })
+        })
+        root.addView(tabs())
+        val items = vault.items().filter { music == it.mime.startsWith("audio") }
         items.forEach { item ->
-            root.addView(button("🔒 ${item.name}\n${Logic.size(item.size)}") { options(item) })
+            root.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, dp(8))
+                addView(FrameLayout(context).apply {
+                    background = rounded(Color.parseColor("#29292D"), 10)
+                    addView(ImageView(context).apply {
+                        setImageResource(if (music) R.drawable.ic_nav_music else R.drawable.ic_vault)
+                    }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
+                }, LinearLayout.LayoutParams(dp(148), dp(88)))
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), 0, dp(4), 0)
+                    addView(context.label(item.name, 15f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+                    addView(context.label(Logic.size(item.size), 12f, MUTED))
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(context.label("⋮", 22f, MUTED).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = "Options"
+                    setOnClickListener { sheet(item) }
+                }, LinearLayout.LayoutParams(dp(36), dp(88)))
+                setOnClickListener { play(item) }
+            })
         }
-        root.addView(button("PIN badlo") { newPin() })
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, dp(36), 0, 0)
+            addView(View(context).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    gradientType = GradientDrawable.RADIAL_GRADIENT
+                    gradientRadius = dp(60).toFloat()
+                    colors = intArrayOf(Color.parseColor("#8A8A90"), Color.parseColor("#3A3A40"))
+                }
+            }, LinearLayout.LayoutParams(dp(110), dp(110)))
+            addView(context.label(if (items.isEmpty()) "Yahan abhi kuch nahi. + dabao" else "No more ${if (music) "music" else "video"}",
+                14f, MUTED).apply { setPadding(0, dp(16), 0, 0) })
+        })
+        val button = ImageView(this).apply {
+            setImageResource(R.drawable.ic_plus)
+            scaleType = ImageView.ScaleType.CENTER
+            contentDescription = "Add"
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(ACCENT) }
+            elevation = dp(6).toFloat()
+            setOnClickListener { pick() }
+        }
+        frame.addView(button, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.BOTTOM or Gravity.END)
+            .apply { setMargins(0, 0, dp(22), dp(26)) })
+        fab = button
     }
 
-    private fun options(item: VaultItem) {
-        AlertDialog.Builder(this).setTitle(item.name)
-            .setItems(arrayOf("Chalao", "Original folder mein restore", "Jagah chun kar restore", "Hamesha ke liye delete")) { _, i ->
-                when (i) {
-                    0 -> {
-                        leaving = true
-                        startActivity(Intent(this, VaultPlayerActivity::class.java).putExtra("id", item.id))
+    private fun play(item: VaultItem) {
+        leaving = true
+        startActivity(Intent(this, VaultPlayerActivity::class.java).putExtra("id", item.id))
+    }
+
+    /** Lists the phone's videos or songs so that several can be picked and moved in at once. */
+    private fun pick() {
+        val audio = music
+        thread {
+            val found = mutableListOf<Triple<Uri, String, Long>>()
+            val base = if (audio) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            val error = try {
+                contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
+                    MediaStore.MediaColumns.SIZE), null, null, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
+                    while (c.moveToNext() && found.size < 300) {
+                        found += Triple(ContentUris.withAppendedId(base, c.getLong(0)), c.getString(1) ?: "file", c.getLong(2))
                     }
-                    1 -> {
-                        var folder = ""
-                        work("Restore ho raha hai", { p -> folder = vault.restoreOriginal(item, p) }) {
-                            message("Restore ho gaya: $folder")
-                        }
-                    }
-                    2 -> {
-                        restoring = item
-                        leaving = true
-                        create.launch(item.name)
-                    }
-                    else -> AlertDialog.Builder(this).setTitle("Delete karein?")
-                        .setMessage("Ye video wapas nahi aayega.")
-                        .setPositiveButton("Delete") { _, _ -> vault.remove(item.id); list() }
-                        .setNegativeButton("Cancel", null).show()
                 }
-            }.show()
+                null
+            } catch (e: SecurityException) {
+                "Pehle Video ya Music screen par permission do"
+            }
+            runOnUiThread {
+                when {
+                    isDestroyed -> {}
+                    error != null -> message(error)
+                    found.isEmpty() -> message("Koi file nahi mili")
+                    else -> choose(found)
+                }
+            }
+        }
+    }
+
+    private fun choose(found: List<Triple<Uri, String, Long>>) {
+        val chosen = BooleanArray(found.size)
+        AlertDialog.Builder(this).setTitle(if (music) "Gaane chuno" else "Video chuno")
+            .setMultiChoiceItems(found.map { "${it.second}  •  ${Logic.size(it.third)}" }.toTypedArray(), chosen) { _, i, on ->
+                chosen[i] = on
+            }
+            .setPositiveButton("Move") { _, _ ->
+                val picked = found.filterIndexed { i, _ -> chosen[i] }.map { it.first }
+                if (picked.isNotEmpty()) confirmMove(picked)
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    // ---- menu for one file ----
+
+    private fun sheet(item: VaultItem) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val radius = dp(20).toFloat()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(CARD)
+                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+            }
+            setPadding(dp(8), dp(14), dp(8), dp(22))
+        }
+        box.addView(label(item.name, 16f).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(16), dp(4), dp(16), dp(10))
+        })
+        fun action(icon: Int, text: String, run: () -> Unit) = box.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(54)
+            setPadding(dp(16), 0, dp(16), 0)
+            addView(ImageView(context).apply { setImageResource(icon) }, LinearLayout.LayoutParams(dp(24), dp(24)))
+            addView(context.label(text, 16f).apply { setPadding(dp(18), 0, 0, 0) })
+            setOnClickListener { dialog.dismiss(); run() }
+        })
+        action(R.drawable.ic_play, "Chalao") { play(item) }
+        action(R.drawable.ic_moveout, "Move out of Privacy Folder") {
+            var folder = ""
+            work("Restore ho raha hai", { p -> folder = vault.restoreOriginal(item, p) }) {
+                message("Restore ho gaya: $folder")
+            }
+        }
+        action(R.drawable.ic_files, "Jagah chun kar restore") {
+            restoring = item
+            leaving = true
+            create.launch(item.name)
+        }
+        action(R.drawable.ic_info, "File info") {
+            AlertDialog.Builder(this).setTitle(item.name)
+                .setMessage("Size: ${Logic.size(item.size)}\nType: ${item.mime}\nPehle ka folder: ${item.folder.ifEmpty { "-" }}")
+                .setPositiveButton("OK", null).show()
+        }
+        action(R.drawable.ic_trash, "Delete") {
+            AlertDialog.Builder(this).setTitle("Delete karein?")
+                .setMessage("Ye file wapas nahi aayegi.")
+                .setPositiveButton("Delete") { _, _ -> vault.remove(item.id); list() }
+                .setNegativeButton("Cancel", null).show()
+        }
+        dialog.setContentView(box)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setGravity(Gravity.BOTTOM)
+            setLayout(-1, -2)
+            addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        dialog.show()
     }
 
     private fun work(label: String, job: ((Int) -> Unit) -> Unit, done: () -> Unit) {
@@ -220,44 +441,59 @@ class VaultActivity : ComponentActivity() {
         }
     }
 
-    private var source: Uri? = null
+    // ---- moving in ----
 
-    private fun moveIn(uri: Uri) {
-        source = uri
-        var added: VaultItem? = null
-        work("Encrypt aur verify ho raha hai", { p -> added = vault.add(uri, p) }) {
-            moving = added
+    private fun moveIn(uris: List<Uri>) {
+        val added = mutableListOf<Pair<Uri, VaultItem>>()
+        work("Encrypt aur verify ho raha hai", { progress ->
+            try {
+                uris.forEachIndexed { i, uri ->
+                    added += uri to vault.add(uri) { p -> progress((i * 100 + p) / uris.size) }
+                }
+            } catch (e: Exception) {
+                // Nothing is deleted yet, so drop the copies made so far and keep every original.
+                added.forEach { vault.remove(it.second.id) }
+                throw e
+            }
+        }) {
+            pending.clear()
+            pending += added
             if (Build.VERSION.SDK_INT >= 30) {
                 leaving = true
-                val request = MediaStore.createDeleteRequest(contentResolver, listOf(uri))
+                val request = MediaStore.createDeleteRequest(contentResolver, added.map { it.first })
                 consent.launch(IntentSenderRequest.Builder(request.intentSender).build())
-            } else deleteOriginal()
+            } else deleteOriginals()
         }
     }
 
-    private fun deleteOriginal() {
-        val uri = source ?: return
-        try {
-            if (contentResolver.delete(uri, null, null) > 0) moved() else keepOriginal()
-        } catch (e: SecurityException) {
-            if (Build.VERSION.SDK_INT == 29 && e is RecoverableSecurityException) {
-                leaving = true
-                consent.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
-            } else keepOriginal()
+    private fun deleteOriginals() {
+        while (pending.isNotEmpty()) {
+            val uri = pending.first().first
+            try {
+                if (contentResolver.delete(uri, null, null) > 0) pending.removeAt(0) else return keepOriginals()
+            } catch (e: SecurityException) {
+                if (Build.VERSION.SDK_INT == 29 && e is RecoverableSecurityException) {
+                    leaving = true
+                    consent.launch(IntentSenderRequest.Builder(e.userAction.actionIntent.intentSender).build())
+                    return
+                }
+                return keepOriginals()
+            }
         }
+        moved()
     }
 
     private fun moved() {
-        moving = null
-        message("Video vault mein move ho gaya")
+        pending.clear()
+        message("Vault mein move ho gaya")
         list()
     }
 
-    /** The original could not or should not be deleted, so the vault copy is dropped again. */
-    private fun keepOriginal() {
-        moving?.let { vault.remove(it.id) }
-        moving = null
-        message("Original delete nahi hua, isliye video pehle jaisa hi hai")
+    /** An original could not or should not be deleted: its vault copy is dropped, files already moved stay. */
+    private fun keepOriginals() {
+        pending.forEach { vault.remove(it.second.id) }
+        pending.clear()
+        message("Original delete nahi hua, isliye file pehle jaisi hi hai")
         list()
     }
 }

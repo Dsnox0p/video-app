@@ -26,25 +26,57 @@ object Ads {
     /** Set once the ads SDK has finished starting. Loading earlier can stall the screen. */
     @Volatile var ready = false
 
+    /** Tests switch ads off so that no full-screen ad can cover a screen under test. */
+    @Volatile var enabled = true
+
     private var appOpen: AppOpenAd? = null
     private var appOpenLoaded = 0L
     private var appOpenShown = -Config.APP_OPEN_GAP_MS
     private var loadingAppOpen = false
+    private var opening: java.lang.ref.WeakReference<Activity>? = null
+    private var openingDeadline = 0L
 
     private fun request() = AdRequest.Builder().build()
 
-    /** Called when the app comes back to one of the four main screens. */
-    fun appOpen(activity: Activity, away: Long) {
-        if (!ready || Wallet(activity).adFreeLeft() > 0) return
+    /** The ads SDK finished starting: finish a cold-start ad that was waiting for it. */
+    fun sdkReady() {
+        ready = true
+        opening?.get()?.let { appOpen(it, 0, true) }
+    }
+
+    private fun resumed(activity: Activity) = !activity.isFinishing && !activity.isDestroyed &&
+        (activity as? androidx.activity.ComponentActivity)?.lifecycle?.currentState
+            ?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true
+
+    private fun showAppOpen(activity: Activity, ad: AppOpenAd) {
         val now = SystemClock.elapsedRealtime()
+        appOpen = null
+        appOpenShown = now
+        lastShown = now // do not follow it with an interstitial
+        opening = null
+        ad.show(activity)
+    }
+
+    /**
+     * Called when the app opens (cold) or comes back to one of the four main screens.
+     * A cold start waits up to 6 seconds for the ad; after that the app is simply used without it.
+     */
+    fun appOpen(activity: Activity, away: Long, cold: Boolean = false) {
+        if (!enabled || Wallet(activity).adFreeLeft() > 0) return
+        val now = SystemClock.elapsedRealtime()
+        if (cold) {
+            opening = java.lang.ref.WeakReference(activity)
+            openingDeadline = now + 6_000
+        }
+        if (!ready) return
         val ad = appOpen
-        if (ad != null && Logic.appOpenAllowed(away, now - appOpenShown, now - appOpenLoaded,
-                Config.APP_OPEN_MIN_AWAY_MS, Config.APP_OPEN_GAP_MS)) {
-            appOpen = null
-            appOpenShown = now
-            lastShown = now // do not follow it with an interstitial
-            ad.show(activity)
-        } else if (!loadingAppOpen && (ad == null || now - appOpenLoaded >= 4 * 60 * 60_000L)) {
+        val spaced = now - appOpenShown >= Config.APP_OPEN_GAP_MS
+        val fresh = ad != null && now - appOpenLoaded < 4 * 60 * 60_000L
+        val allowed = if (cold) spaced else Logic.appOpenAllowed(away, now - appOpenShown,
+            now - appOpenLoaded, Config.APP_OPEN_MIN_AWAY_MS, Config.APP_OPEN_GAP_MS)
+        if (ad != null && fresh && allowed) {
+            showAppOpen(activity, ad)
+        } else if (!loadingAppOpen && !fresh) {
             loadingAppOpen = true
             AppOpenAd.load(activity.applicationContext, BuildConfig.APP_OPEN_ID, request(),
                 object : AppOpenAd.AppOpenAdLoadCallback() {
@@ -52,6 +84,9 @@ object Ads {
                         appOpen = loaded
                         appOpenLoaded = SystemClock.elapsedRealtime()
                         loadingAppOpen = false
+                        val waiting = opening?.get()
+                        if (waiting != null && appOpenLoaded < openingDeadline && resumed(waiting) &&
+                            appOpenLoaded - appOpenShown >= Config.APP_OPEN_GAP_MS) showAppOpen(waiting, loaded)
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
@@ -78,7 +113,7 @@ object Ads {
 
     /** Shows a full-screen ad after returning from a video, at most once per gap. */
     fun afterVideo(activity: Activity) {
-        if (!ready || Wallet(activity).adFreeLeft() > 0) return
+        if (!enabled || !ready || Wallet(activity).adFreeLeft() > 0) return
         val ad = interstitial
         if (ad != null && videoWatched && SystemClock.elapsedRealtime() - lastShown > Config.INTERSTITIAL_GAP_MS) {
             videoWatched = false

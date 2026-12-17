@@ -61,9 +61,4 @@ jobs:
           arch: x86_64
           target: google_apis
           script: >-
-            timeout 600 gradle connectedDebugAndroidTest --no-daemon || { adb logcat -d | grep -E "TestRunner: (started|failed)|AndroidRuntime|ANR in|at com\.dsnox|Lifecycle status change" | tail -250; adb pull /sdcard/Pictures/NovaShots shots; exit 1; }; adb pull /sdcard/Pictures/NovaShots shots || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: shots
+            adb logcat -G 8M; timeout 600 gradle connectedDebugAndroidTest --no-daemon; code=$?; adb logcat -d -s NOVASHOT:I | cut -c1-4000; if [ $code -ne 0 ]; then adb logcat -d | grep -E "TestRunner: (started|failed)|AndroidRuntime|ANR in|at com\.dsnox|Lifecycle status change" | tail -250; exit 1; fi
