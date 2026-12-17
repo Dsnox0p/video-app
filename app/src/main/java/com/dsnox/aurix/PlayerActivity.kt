@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
 import java.io.File
 import kotlin.math.abs
@@ -90,8 +91,14 @@ class PlayerActivity : ComponentActivity() {
             addView(view)
             addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         })
+        view.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
+            setPlayedColor(ACCENT)
+            setScrubberColor(ACCENT)
+        }
         addGestures()
     }
+
+    private fun setting(key: String) = getSharedPreferences("settings", MODE_PRIVATE).getBoolean(key, true)
 
     private fun button(text: String, click: () -> Unit) {
         val b = label(text, 13f).apply {
@@ -324,8 +331,11 @@ class PlayerActivity : ComponentActivity() {
         })
         player = p
         view.player = p
-        reload(store.position(intent.dataString ?: ""))
+        reload(start())
+        Ads.videoWatched = true
     }
+
+    private fun start() = if (setting("resume")) store.position(intent.dataString ?: "") else 0L
 
     private fun reload(position: Long) {
         val p = player ?: return
@@ -387,7 +397,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (player?.isPlaying == true &&
+        if (player?.isPlaying == true && setting("autopip") &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) pip()
     }
 

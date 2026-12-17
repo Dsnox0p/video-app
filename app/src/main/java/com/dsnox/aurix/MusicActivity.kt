@@ -192,7 +192,7 @@ class MusicActivity : ComponentActivity() {
             setOnClickListener { nowPlaying() }
         }
         root.addView(mini, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(6), dp(10), dp(10)) })
-        setContentView(root)
+        themed(root)
 
         onBackPressedDispatcher.addCallback(this, back)
         if (!granted()) {

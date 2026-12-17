@@ -36,4 +36,39 @@ object Logic {
     /** Newest first, without duplicates, at most limit entries. */
     fun pushRecent(list: List<String>, item: String, limit: Int): List<String> =
         (listOf(item) + list.filter { it != item }).take(limit)
+
+    /** Milliseconds of ad-free time left; moving the phone clock back cannot extend it. */
+    fun adFreeLeft(now: Long, elapsed: Long, until: Long, start: Long, length: Long): Long {
+        val byClock = until - now
+        val byUptime = if (elapsed >= start) length - (elapsed - start) else byClock
+        return minOf(byClock, byUptime, length).coerceAtLeast(0)
+    }
+
+    /** One 2048 move on a 4x4 board. direction: 0 left, 1 right, 2 up, 3 down. Returns board and points. */
+    fun slide(board: IntArray, direction: Int): Pair<IntArray, Int> {
+        val next = board.copyOf()
+        var gained = 0
+        for (line in 0..3) {
+            val index = IntArray(4) { i ->
+                when (direction) {
+                    0 -> line * 4 + i
+                    1 -> line * 4 + 3 - i
+                    2 -> i * 4 + line
+                    else -> (3 - i) * 4 + line
+                }
+            }
+            val values = index.map { board[it] }.filter { it != 0 }
+            val out = mutableListOf<Int>()
+            var i = 0
+            while (i < values.size) {
+                if (i + 1 < values.size && values[i] == values[i + 1]) {
+                    out += values[i] * 2
+                    gained += values[i] * 2
+                    i += 2
+                } else out += values[i++]
+            }
+            for (j in 0..3) next[index[j]] = out.getOrElse(j) { 0 }
+        }
+        return next to gained
+    }
 }

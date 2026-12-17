@@ -25,12 +25,38 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
 
     fun menu(video: Video) {
         AlertDialog.Builder(activity).setTitle(video.name)
-            .setItems(arrayOf("Share", "Rename", "Delete", "File info")) { _, which ->
+            .setItems(arrayOf("Share", "Rename", "Delete", "File info", "Playlist mein daalo", "Vault mein bhejo")) { _, which ->
                 when (which) {
                     0 -> share(video)
                     1 -> askName(video)
                     2 -> delete(video)
-                    else -> info(video)
+                    3 -> info(video)
+                    4 -> addToPlaylist(video)
+                    else -> activity.startActivity(Intent(activity, VaultActivity::class.java).setData(video.uri))
+                }
+            }.show()
+    }
+
+    private fun addToPlaylist(v: Video) {
+        val store = Store(activity)
+        val names = store.names()
+        AlertDialog.Builder(activity).setTitle("Playlist")
+            .setItems((listOf("+ Nayi playlist") + names).toTypedArray()) { _, i ->
+                if (i > 0) {
+                    store.saveList(names[i - 1], (store.tracks(names[i - 1]) + v.uri.toString()).distinct())
+                    toast("Add ho gaya")
+                } else {
+                    val input = EditText(activity)
+                    AlertDialog.Builder(activity).setTitle("Playlist ka naam").setView(input)
+                        .setPositiveButton("Banao") { _, _ ->
+                            val name = input.text.toString().trim()
+                            if (name.isEmpty() || name in store.names()) toast("Naya naam likho")
+                            else {
+                                store.saveList(name, listOf(v.uri.toString()))
+                                toast("Playlist ban gayi")
+                                changed()
+                            }
+                        }.setNegativeButton("Cancel", null).show()
                 }
             }.show()
     }

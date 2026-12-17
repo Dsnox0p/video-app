@@ -13,8 +13,8 @@ import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import coil.request.videoFrameMillis
 
-val ACCENT = Color.parseColor("#8B7CFF")
-val CARD = Color.parseColor("#1B1630")
+val ACCENT get() = Themes.current.accent
+val CARD get() = Themes.current.card
 val MUTED = Color.parseColor("#9C95B8")
 
 fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()

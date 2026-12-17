@@ -29,4 +29,20 @@ class LogicTest {
         assertEquals(listOf("b", "a"), Logic.pushRecent(listOf("a", "b"), "b", 5))
         assertEquals(listOf("c", "a"), Logic.pushRecent(listOf("a", "b"), "c", 2))
     }
+
+    @Test fun adFreeExpiresAndIgnoresClockRollback() {
+        assertEquals(600, Logic.adFreeLeft(1000, 500, 1600, 500, 600))
+        assertEquals(0, Logic.adFreeLeft(2000, 1500, 1600, 500, 600))
+        assertEquals(100, Logic.adFreeLeft(0, 1000, 1600, 500, 600))
+        assertEquals(600, Logic.adFreeLeft(0, 10, 1600, 500, 600))
+    }
+
+    @Test fun slidesAndMergesOnce() {
+        val board = IntArray(16)
+        intArrayOf(2, 2, 2, 2).copyInto(board)
+        val (left, points) = Logic.slide(board, 0)
+        assertEquals(listOf(4, 4, 0, 0), left.take(4))
+        assertEquals(8, points)
+        assertEquals(listOf(0, 0, 4, 4), Logic.slide(board, 1).first.take(4))
+    }
 }

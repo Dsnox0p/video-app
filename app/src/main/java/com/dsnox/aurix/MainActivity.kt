@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(12), dp(16), dp(8))
         }
-        header.addView(label("Aurix Player", 22f), LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(label("Videos", 22f), LinearLayout.LayoutParams(0, -2, 1f))
         sortButton = label("", 13f, ACCENT).apply {
             setPadding(dp(12), dp(8), dp(12), dp(8))
             background = rounded(CARD, 20)
@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
             adapter = this@MainActivity.adapter
         }
         val nav = LinearLayout(this)
-        listOf("Videos", "Folders", "History").forEachIndexed { i, name ->
+        listOf("Videos", "Folders", "Playlists", "History").forEachIndexed { i, name ->
             val t = label(name).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(16), 0, dp(16))
@@ -103,21 +103,14 @@ class MainActivity : ComponentActivity() {
             nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
         }
 
-        val music = label("Music", 14f).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(16), 0, dp(16))
-            setTextColor(MUTED)
-            setOnClickListener { startActivity(Intent(context, MusicActivity::class.java)) }
-        }
-        nav.addView(music, LinearLayout.LayoutParams(0, -2, 1f))
-
         root.addView(header)
         root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), 0, dp(10), 0) })
         root.addView(status)
         root.addView(action)
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav)
-        setContentView(root)
+        themed(root)
+        shownTheme = Themes.current.id
 
         onBackPressedDispatcher.addCallback(this, back)
         model.videos.observe(this) { render() }
@@ -131,9 +124,13 @@ class MainActivity : ComponentActivity() {
         out.putString("folder", folder)
     }
 
+    private var shownTheme = ""
+
     override fun onResume() {
         super.onResume()
+        if (shownTheme != Themes.current.id) return recreate()
         refresh()
+        Ads.afterVideo(this)
     }
 
     private fun granted() = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -163,7 +160,7 @@ class MainActivity : ComponentActivity() {
         tabs.forEachIndexed { i, t -> t.setTextColor(if (i == tab) ACCENT else MUTED) }
         back.isEnabled = folder != null
         sortButton.text = "Sort: ${sorts[sort]}"
-        sortButton.visibility = if (tab == 2) View.GONE else View.VISIBLE
+        sortButton.visibility = if (tab >= 2) View.GONE else View.VISIBLE
 
         if (!granted()) {
             adapter.submit(emptyList())
@@ -195,7 +192,18 @@ class MainActivity : ComponentActivity() {
             tab == 1 && folder == null -> sorted.groupBy { it.folder }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
                 .map { (name, items) -> Row(name, "${items.size} videos", null, name) }
             tab == 1 -> sorted.filter { it.folder == folder }.map(::row)
+            tab == 2 && folder == null -> store.names().map { name ->
+                Row(name, "${store.tracks(name).size} videos  •  hatane ke liye andar jao", null, name)
+            }
             tab == 2 -> {
+                val name = folder!!
+                action.visibility = View.VISIBLE
+                action.text = "Ye playlist hatao"
+                action.setOnClickListener { store.deleteList(name); folder = null; render() }
+                val byUri = matching.associateBy { it.uri.toString() }
+                store.tracks(name).mapNotNull { byUri[it] }.map(::row)
+            }
+            tab == 3 -> {
                 val history = store.history()
                 if (history.isNotEmpty()) {
                     action.visibility = View.VISIBLE
@@ -209,7 +217,8 @@ class MainActivity : ComponentActivity() {
         }
         adapter.submit(rows)
         status.text = model.error.value ?: when {
-            rows.isEmpty() && tab == 2 -> "Abhi koi history nahi"
+            rows.isEmpty() && tab == 3 -> "Abhi koi history nahi"
+            rows.isEmpty() && tab == 2 && folder == null -> "Video ke ⋮ se playlist banao"
             rows.isEmpty() -> "Koi video nahi mila"
             tab == 1 && folder == null -> "${rows.size} folders"
             tab == 1 -> "$folder  •  ${rows.size} videos"
@@ -234,7 +243,16 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent(this, PlayerActivity::class.java).setData(video.uri))
     }
 
-    private fun currentList() = model.videos.value.orEmpty()
+    private fun currentList(): List<Video> {
+        val name = folder
+        if (tab == 2 && name != null) {
+            val byUri = model.videos.value.orEmpty().associateBy { it.uri.toString() }
+            return store.tracks(name).mapNotNull { byUri[it] }
+        }
+        return sortedList()
+    }
+
+    private fun sortedList() = model.videos.value.orEmpty()
         .filter { folder == null || it.folder == folder }
         .let { list ->
             when (sort) {

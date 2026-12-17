@@ -9,8 +9,9 @@ android {
         applicationId 'com.dsnox.aurix'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '0.3'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+        versionCode 4
+        versionName '0.4'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -28,5 +29,9 @@ dependencies {
     implementation 'androidx.media3:media3-session:1.5.1'
     implementation 'io.coil-kt:coil:2.7.0'
     implementation 'io.coil-kt:coil-video:2.7.0'
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
     testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test:rules:1.6.1'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
 }
