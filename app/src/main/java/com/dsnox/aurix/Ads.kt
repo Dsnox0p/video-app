@@ -65,6 +65,8 @@ object Ads {
         if (Wallet(activity).adFreeLeft() > 0) {
             (holder.getChildAt(0) as? AdView)?.destroy()
             holder.removeAllViews()
+        } else if (!ready) {
+            holder.postDelayed({ if (!activity.isDestroyed) banner(activity, holder) }, 1000)
         } else if (holder.childCount == 0) {
             val view = AdView(activity)
             view.setAdSize(AdSize.BANNER)
@@ -76,7 +78,7 @@ object Ads {
 
     /** Shows a full-screen ad after returning from a video, at most once per gap. */
     fun afterVideo(activity: Activity) {
-        if (Wallet(activity).adFreeLeft() > 0) return
+        if (!ready || Wallet(activity).adFreeLeft() > 0) return
         val ad = interstitial
         if (ad != null && videoWatched && SystemClock.elapsedRealtime() - lastShown > Config.INTERSTITIAL_GAP_MS) {
             videoWatched = false

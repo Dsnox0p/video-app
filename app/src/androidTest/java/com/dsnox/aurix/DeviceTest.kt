@@ -78,6 +78,17 @@ class DeviceTest {
 
     private fun opens(screen: Class<out Activity>) = ActivityScenario.launch(screen).use { Thread.sleep(1500) }
 
+    /** Guards against a start-up that leaves a blank screen. */
+    @Test(timeout = 60_000) fun homeDrawsItsContent() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            Thread.sleep(3000)
+            scenario.onActivity {
+                val content = it.findViewById<android.view.ViewGroup>(android.R.id.content)
+                assertTrue(content.childCount > 0 && content.getChildAt(0).height > 0)
+            }
+        }
+    }
+
     @Test(timeout = 60_000) fun opensMain() { opens(MainActivity::class.java) }
     @Test(timeout = 60_000) fun opensMusic() { opens(MusicActivity::class.java) }
     @Test(timeout = 60_000) fun opensVault() { opens(VaultActivity::class.java) }
