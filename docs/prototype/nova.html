@@ -1,0 +1,112 @@
+<title>Nova Player prototype</title>
+<meta name="claude:search" content="Phase 1 clickable prototype of the Nova Player Android app in black and green. Tap through Video, Music, Game and Me tabs, the player, private vault, theme store, coin wallet, cleaner and settings. All data is sample data and nothing touches real files.">
+<style>
+/* phone-width app shell: header, scrolling screen, four-tab bar. Single dark look. */
+:root{--bg:#050505;--panel:#121413;--raise:#1b1f1d;--line:#232826;--fg:#f2f5f3;--mute:#8f9994;--green:#25c783;--ink:#04150d;color-scheme:dark;--font:Inter,Roboto,system-ui,sans-serif;--head:"Space Grotesk",var(--font)}
+html,body{height:100%}body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--font);overflow:hidden}
+[hidden]{display:none!important}*{box-sizing:border-box}button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;padding:0;text-align:left}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+#app{max-width:480px;margin:auto;height:100%;display:flex;flex-direction:column;position:relative}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;min-height:58px}header h1{font:700 21px var(--head);margin:0;flex:1}
+.brand{font:700 27px var(--head);letter-spacing:-.03em}.brand b{color:var(--green)}
+.ib{min-width:40px;min-height:40px;display:grid;place-items:center;border-radius:10px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+main{flex:1;overflow-y:auto;padding:0 16px 20px}
+nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:#080a09}
+nav button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0;font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--mute)}nav button[aria-current=page]{color:var(--green)}
+.demo{font-size:12px;color:var(--mute);text-align:center;padding:5px;border-bottom:1px solid var(--line)}
+h2{font:600 16px var(--head);margin:18px 0 8px}
+.tabs{display:flex;gap:4px;margin:10px 0;overflow-x:auto}.tabs button{padding:8px 13px;border-radius:20px;color:var(--mute);font-weight:600;white-space:nowrap}.tabs button.on{background:var(--green);color:var(--ink)}
+input.search{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px}
+.row{display:flex;gap:13px;align-items:center;width:100%;padding:10px 0;min-height:58px;border-bottom:1px solid var(--line)}
+.row .t{flex:1;min-width:0;overflow-wrap:anywhere}.row small,.sub{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.thumb{width:128px;height:76px;flex:none;border-radius:9px;position:relative;background:linear-gradient(140deg,#1f3a2e,#0e1512);display:grid;place-items:center;color:var(--green)}
+.thumb i{position:absolute;right:5px;bottom:5px;font:600 11px var(--font);background:#000c;color:#fff;border-radius:4px;padding:1px 5px}
+.thumb u{position:absolute;left:0;bottom:0;height:3px;background:var(--green)}
+.strip{display:flex;gap:10px;overflow-x:auto}
+.coin{border-radius:16px;background:linear-gradient(120deg,#0f5c3d,#25c783);color:#fff;display:grid;grid-template-columns:repeat(3,1fr);padding:18px 6px;text-align:center}.coin button{text-align:center;font-size:13px}.coin strong{display:block;font:700 24px var(--head);font-variant-numeric:tabular-nums;min-height:34px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.grid button{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:13px;padding:14px 2px;background:var(--panel);border-radius:14px}.grid svg{color:var(--green)}
+.sw{width:44px;height:25px;border-radius:20px;background:#3a413e;position:relative;flex:none}.sw:after{content:"";position:absolute;width:19px;height:19px;top:3px;left:3px;border-radius:50%;background:#dde3e0;transition:left .15s}.sw.on{background:var(--green)}.sw.on:after{left:22px}
+.btn{display:block;width:100%;text-align:center;background:var(--green);color:var(--ink);font-weight:700;border-radius:13px;padding:13px;margin-top:14px}.btn.alt{background:var(--raise);color:var(--fg)}
+.card{background:var(--panel);border-radius:14px;padding:14px;margin:10px 0}
+.big{font:700 54px var(--head);color:var(--green);text-align:center;margin:18px 0 0;font-variant-numeric:tabular-nums}
+.pin{display:grid;grid-template-columns:repeat(3,68px);gap:12px;justify-content:center}.pin button{height:58px;border-radius:50%;background:var(--raise);text-align:center;font-size:21px}
+.dotsrow{text-align:center;letter-spacing:10px;font-size:26px;min-height:40px;color:var(--green)}
+#player,#sheet{position:absolute;inset:0;z-index:5}
+#player{background:#000;display:flex;flex-direction:column}#player .stage{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:20px;touch-action:none}
+#player .bar{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;justify-content:center}#player .bar button{background:var(--raise);border-radius:18px;padding:8px 13px;font-size:13px}
+#player input[type=range]{width:100%;accent-color:var(--green)}
+#sheet{background:#000a;display:flex;align-items:flex-end}#sheet>div{background:var(--panel);width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:80%;overflow-y:auto}
+#toast{position:absolute;left:16px;right:16px;bottom:84px;z-index:9;background:var(--raise);border:1px solid var(--green);border-radius:12px;padding:11px;text-align:center;font-size:13px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<div id="app">
+<div class="demo">Phase 1 prototype · sample data only</div>
+<header id="top"></header><main id="main"></main><nav id="nav"></nav>
+<div id="player" hidden></div><div id="sheet" hidden></div><div id="toast" role="status" hidden></div>
+</div>
+<script>
+const P={play:'M8 5l11 7-11 7z',music:'M9 18V5l11-2v12M9 18a3 3 0 11-3-3 3 3 0 013 3zm11-3a3 3 0 11-3-3 3 3 0 013 3z',game:'M7 8h10a5 5 0 011 9l-3-2H9l-3 2a5 5 0 011-9zM8 11v3M6.5 12.5h3M16 12h.1',me:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0',back:'M15 5l-7 7 7 7',search:'M11 18a7 7 0 100-14 7 7 0 000 14zM16 16l5 5',down:'M12 4v11M7 11l5 5 5-5M5 20h14',lock:'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4',swap:'M4 8h14l-3-3M20 16H6l3 3',folder:'M3 6h6l2 2h10v11H3z',shirt:'M8 4l-5 4 3 4 2-1v9h8v-9l2 1 3-4-5-4c-1 3-7 3-8 0z',clock:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l4 2',broom:'M14 4l6 6M17 7l-7 7M5 14l5 5-7 2z',bin:'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14',gear:'M12 15a3 3 0 100-6 3 3 0 000 6zM12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2',info:'M12 21a9 9 0 100-18 9 9 0 000 18zM12 11v6M12 7h.1',wallet:'M3 7h16v12H3zM3 7l13-3v3M15 13h.1',star:'M12 4l2.5 5 5.5.8-4 3.9 1 5.5-5-2.6-5 2.6 1-5.5-4-3.9 5.5-.8z'};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const S={tab:'video',stack:[],coins:120,log:[['Welcome sample balance',120]],owned:['Nova Black'],theme:'Nova Black',adFree:0,pin:'',entry:'',vault:[],videos:[['Sample city walk.mp4','02:15','720p · 27.1 MB','Movies',135,40],['Sample family clip.mp4','00:27','720p · 6.2 MB','Camera',27,0],['Sample travel video.mp4','13:18','1080p · 222 MB','Movies',798,70]],bin:[],fav:[],sw:{},v:'Video',m:'Songs',q:'',dur:30};
+const $=id=>document.getElementById(id);
+const toast=t=>{$('toast').textContent=t;$('toast').hidden=false;clearTimeout(S.tm);S.tm=setTimeout(()=>$('toast').hidden=true,2400)};
+let acts=[];const on=f=>`data-a="${acts.push(f)-1}"`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)acts[b.dataset.a](b)});
+const go=p=>{S.stack.push(p);S.q='';draw()};const back=()=>{S.stack.pop();S.entry='';draw()};
+function sheet(title,opts){$('sheet').hidden=false;$('sheet').innerHTML=`<div><h2>${title}</h2>${opts.map(([t,f])=>`<button class="row" ${on(()=>{$('sheet').hidden=true;f&&f();})}>${t}</button>`).join('')}<button class="btn alt" ${on(()=>$('sheet').hidden=true)}>Close</button></div>`}
+const tabs=(list,cur,set)=>`<div class="tabs">${list.map(x=>`<button class="${x===cur?'on':''}" ${on(()=>{set(x);draw()})}>${x}</button>`).join('')}</div>`;
+const row=(title,sub,icon,f,right='›')=>`<button class="row" ${on(f||(()=>{}))}>${icon?ic(icon):''}<span class="t">${title}${sub?`<small>${sub}</small>`:''}</span><span class="sub">${right}</span></button>`;
+const toggle=(k,title,sub,def=1)=>{if(!(k in S.sw))S.sw[k]=def;return `<button class="row" role="switch" aria-checked="${!!S.sw[k]}" ${on(()=>{S.sw[k]^=1;draw()})}><span class="t">${title}<small>${sub}</small></span><span class="sw ${S.sw[k]?'on':''}"></span></button>`};
+const empty=t=>`<div class="card sub">${t}</div>`;
+const thumb=v=>`<span class="thumb">${ic('play')}<i>${v[1]}</i>${v[5]?`<u style="width:${v[5]}%"></u>`:''}</span>`;
+function videoMenu(v){sheet(v[0],[['Play',()=>player(v)],['Add to favourites',()=>{S.fav.includes(v[0])||S.fav.push(v[0]);toast('Added to favourites')}],['Add to playlist',()=>toast('Saved to "My playlist" (demo)')],['Move to Private Vault',()=>vaultMove(v)],['Video information',()=>sheet('Video information',[[`${v[2]}<br>Folder: ${v[3]}<br>Length: ${v[1]}`]])],['Move to Recycle Bin',()=>{S.videos.splice(S.videos.indexOf(v),1);S.bin.push(v);draw();toast('Moved to Recycle Bin')}]])}
+function vaultMove(v){if(!S.pin){toast('Set a vault PIN first');return go('vault')}sheet('Move to Private Vault',[['Encrypt, verify, then delete the original',()=>{S.videos.splice(S.videos.indexOf(v),1);S.vault.push(v);draw();toast('Demo move. No file was encrypted or deleted.')}]])}
+function player(v,audio){const p=$('player');p.hidden=false;p.innerHTML=`<header><button class="ib" aria-label="Close player" ${on(()=>p.hidden=true)}>${ic('back')}</button><h1>${v[0]}</h1></header><div class="stage" id="stage">${audio?'Now playing<br>Sleep timer and queue below':'Video area<br>Swipe sideways to seek<br>Swipe up or down: left brightness, right volume'}</div><div style="padding:0 16px"><input id="seek" type="range" value="${v[5]||0}" aria-label="Seek"></div><div class="bar">${(audio?['Previous','Play / Pause','Next','Shuffle','Repeat','Sleep timer','Queue']:['Play / Pause','Speed','Subtitles','Audio track','Fit / Zoom','Rotate','PiP','Background']).map(n=>`<button ${on(()=>n==='Speed'?sheet('Playback speed',['0.5x','1x','1.5x','2x'].map(x=>[x,()=>toast('Speed '+x)])):n==='Sleep timer'?sheet('Sleep timer',['Off','15 minutes','30 minutes','60 minutes'].map(x=>[x,()=>toast('Sleep timer: '+x)])):toast(n+' works in the Android app'))}>${n}</button>`).join('')}</div>`;
+let x,y;const s=$('stage');s.onpointerdown=e=>{x=e.clientX;y=e.clientY};s.onpointerup=e=>{const dx=e.clientX-x,dy=y-e.clientY;if(Math.abs(dx)<30&&Math.abs(dy)<30)return;if(Math.abs(dx)>Math.abs(dy)){$('seek').value=+$('seek').value+dx/4;toast(dx>0?'Seek forward':'Seek back')}else toast((x<s.clientWidth/2?'Brightness ':'Volume ')+(dy>0?'up':'down'))}}
+const themes=[['Nova Black',0,'#25c783'],['Forest Night',100,'#8fd14f'],['Ice Line',100,'#4fd1d1'],['Emerald Pulse (animated)',150,'#38f2a0'],['Lime Skin (player)',100,'#c6f432']];
+function theme(t){const own=S.owned.includes(t[0]);sheet(t[0],[[`<span class="thumb" style="width:100%;height:120px;color:${t[2]}">${ic('play')}<u style="width:60%;background:${t[2]}"></u></span>`],[own?'Apply theme':`Unlock for ${t[1]} coins`,()=>{if(!own){if(S.coins<t[1])return toast('Not enough coins. Earn more in the wallet.');S.coins-=t[1];S.log.push([t[0],-t[1]]);S.owned.push(t[0])}S.theme=t[0];document.documentElement.style.setProperty('--green',t[2]);draw()}]])}
+const screens={
+video(){const list=S.videos.filter(v=>v[0].toLowerCase().includes(S.q));let h=S.sw.hideHistory?'':`<h2>History</h2><div class="strip">${S.videos.filter(v=>v[5]).map(v=>`<button ${on(()=>player(v))} aria-label="Resume ${v[0]}">${thumb(v)}</button>`).join('')}</div>`;
+h+=tabs(['Video','Folder','Playlist','Favourites'],S.v,x=>S.v=x);
+const item=v=>`<div class="row"><button ${on(()=>player(v))} aria-label="Play ${v[0]}">${thumb(v)}</button><button class="t" ${on(()=>player(v))}>${S.sw.name===0?'':v[0]}<small>${v[2]}</small><small>${v[3]}</small></button><button class="ib" aria-label="Options" ${on(()=>videoMenu(v))}>⋮</button></div>`;
+if(S.v==='Video')h+=`<button class="sub" ${on(()=>sheet('Sort by',[['Name',()=>{S.videos.sort((a,b)=>a[0].localeCompare(b[0]));draw()}],['Length',()=>{S.videos.sort((a,b)=>b[4]-a[4]);draw()}]]))}>Sort ⇅</button>`+(list.map(item).join('')||empty('No videos'));
+else if(S.v==='Folder')h+=[...new Set(S.videos.map(v=>v[3]))].map(f=>row(f,S.videos.filter(v=>v[3]===f).length+' videos','folder',()=>sheet(f,S.videos.filter(v=>v[3]===f).map(v=>[v[0],()=>player(v)])))).join('');
+else if(S.v==='Playlist')h+=row('My playlist','2 sample videos','folder',()=>toast('Playlist opens in the app'));
+else h+=S.videos.filter(v=>S.fav.includes(v[0])).map(item).join('')||empty('Use ⋮ on a video to add a favourite.');return h},
+music(){const songs=[['Sample morning track','Sample artist','03:42'],['Sample night drive','Sample artist','04:10'],['Sample short tone','Unknown','00:20']].filter(s=>s[0].toLowerCase().includes(S.q)&&(+s[2].slice(0,2)*60+ +s[2].slice(3))>=S.dur);
+let h=tabs(['Songs','Albums','Artists','Folders','Playlists','History'],S.m,x=>S.m=x);
+h+=S.m==='Songs'?songs.map(s=>row(s[0],s[1]+' · '+s[2],'music',()=>player([s[0],s[2]],1),'▶')).join(''):S.m==='History'?empty('Recently played songs appear here.'):row('Sample '+S.m.slice(0,-1).toLowerCase(),'2 songs','folder',()=>toast(S.m+' opens in the app'));return h},
+game(){const g=[['2048','Puzzle'],['Tic-tac-toe','Board'],['Memory pairs','Puzzle'],['Snake','Arcade']];if(S.sw.games===0)return empty('Game Center is turned off in Settings.');
+const f=S.g||'All';return tabs(['All','Puzzle','Board','Arcade','Favourites'],f,x=>S.g=x)+(g.filter(x=>x[0].toLowerCase().includes(S.q)&&(f==='All'||x[1]===f||f==='Favourites'&&S.fav.includes(x[0]))).map(x=>`<div class="row">${ic('game')}<button class="t" ${on(()=>toast(x[0]+' launches in the Android app'))}>${x[0]}<small>${x[1]} · original, offline</small></button><button class="ib" aria-label="Favourite" aria-pressed="${S.fav.includes(x[0])}" style="${S.fav.includes(x[0])?'color:var(--green)':''}" ${on(()=>{const i=S.fav.indexOf(x[0]);i<0?S.fav.push(x[0]):S.fav.splice(i,1);draw()})}>${ic('star')}</button></div>`).join('')||empty('No games here yet.'))},
+me(){return `<div class="coin"><button ${on(()=>go('wallet'))}><strong>${S.coins}</strong>My coins</button><button ${on(()=>go('wallet'))}><strong>+10</strong>Get coins</button><button ${on(()=>go('wallet'))}><strong>${S.adFree?'30:00':'Off'}</strong>Ad-free</button></div><div class="grid">${[['Downloads','down','downloads'],['Private Vault','lock','vault'],['File Transfer','swap','transfer'],['Media Manage','folder','manage'],['Theme Store','shirt','themes'],['Coin Wallet','wallet','wallet'],['History','clock','history'],['Clean','broom','clean'],['Recycle Bin','bin','recycle']].map(([n,i,p])=>`<button ${on(()=>go(p))}>${ic(i)}${n}</button>`).join('')}</div>${row('Settings','','gear',()=>go('settings'))}${row('About Us','','info',()=>go('about'))}`},
+downloads:()=>empty('No downloads. Downloads will only work with sources that allow it.'),
+transfer:()=>`${empty('Send files between two phones on the same Wi-Fi. Nothing goes to a server.')}<button class="btn" ${on(()=>toast('Needs the Android app'))}>Send files</button><button class="btn alt" ${on(()=>toast('Needs the Android app'))}>Receive files</button>`,
+manage:()=>[['Videos',S.videos.length+' sample files'],['Music','3 sample files'],['Other files','Choose a folder']].map(a=>row(a[0],a[1],'folder')).join(''),
+history:()=>S.videos.filter(v=>v[5]).map(v=>row(v[0],v[5]+'% watched','clock',()=>player(v))).join('')||empty('No history'),
+recycle:()=>S.bin.map(v=>row(v[0],'Tap to restore or delete','bin',()=>sheet(v[0],[['Restore',()=>{S.bin.splice(S.bin.indexOf(v),1);S.videos.push(v);draw()}],['Delete forever',()=>{S.bin.splice(S.bin.indexOf(v),1);draw()}]]))).join('')||empty('Recycle Bin is empty.'),
+clean(){if(!S.c)S.c={'Cache':84,'Recycle Bin':0,'Temporary Files':12,'APK Files':96,'Thumbnails':31,'Compressed Files':0,'Empty Folders':0};const sel=S.csel||(S.csel={'Cache':1,'Temporary Files':1});const total=Object.keys(S.c).reduce((a,k)=>a+(sel[k]?S.c[k]:0),0);
+return `<div class="big">${total} MB</div><p class="sub" style="text-align:center">selected · sample storage 83% used</p>${Object.entries(S.c).map(([k,v])=>`<button class="row" role="checkbox" aria-checked="${!!sel[k]}" ${on(()=>{sel[k]^=1;draw()})}><span class="t">${k}<small>${v} MB</small></span><span class="sw ${sel[k]?'on':''}"></span></button>`).join('')}<button class="btn" ${on(()=>total?sheet(`Delete ${total} MB?`,[['Yes, delete the selected items',()=>{for(const k in sel)if(sel[k])S.c[k]=0;draw();toast('Demo only. No files were deleted.')}]]):toast('Nothing to clean'))}>Clean</button>`},
+vault(){const pad=(title,done)=>`<h2 style="text-align:center">${title}</h2><div class="dotsrow">${'•'.repeat(S.entry.length)}</div><div class="pin">${[1,2,3,4,5,6,7,8,9,'⌫',0,'OK'].map(k=>`<button ${on(()=>{if(k==='⌫')S.entry=S.entry.slice(0,-1);else if(k==='OK')return done();else if(S.entry.length<8)S.entry+=k;draw()})}>${k}</button>`).join('')}</div>`;
+if(!S.open){return pad(S.pin?'Enter your vault PIN':'Create a PIN (4 or more digits)',()=>{if(S.entry.length<4)return toast('Use at least 4 digits');if(!S.pin)S.pin=S.entry;else if(S.entry!==S.pin){S.entry='';draw();return toast('Wrong PIN')}S.entry='';S.open=1;draw()})+(S.pin?`<button class="btn alt" ${on(()=>{S.open=1;S.entry='';draw()})}>Use fingerprint (demo)</button>`:'')+'<p class="sub" style="text-align:center">Demo PIN is not stored. Do not use your real one.</p>'}
+return (S.vault.map(v=>row(v[0],'Encrypted (demo)','lock',()=>sheet(v[0],[['Restore',()=>{S.vault.splice(S.vault.indexOf(v),1);S.videos.push(v);draw()}]]))).join('')||empty('Vault is empty. Use ⋮ on a video, then "Move to Private Vault". No ads are shown here.'))+`<button class="btn alt" ${on(()=>{S.open=0;back()})}>Lock vault</button>`},
+themes:()=>themes.map(t=>row(t[0],t[1]?t[1]+' coins':'Free','shirt',()=>theme(t),S.theme===t[0]?'Applied':S.owned.includes(t[0])?'Owned':'Preview')).join(''),
+wallet:()=>`<div class="big">${S.coins}</div><p class="sub" style="text-align:center">coins</p><button class="btn" ${on(()=>toast('Coins are given only after a real rewarded ad finishes in the Android app'))}>Watch ad for 10 coins</button><button class="btn alt" ${on(()=>{if(S.coins<50)return toast('Not enough coins');S.coins-=50;S.adFree=1;S.log.push(['Ad-free 30 minutes',-50]);draw()})}>30 minutes ad-free for 50 coins</button><h2>Transactions</h2>${[...S.log].reverse().map(l=>row(l[0],'','wallet',null,(l[1]>0?'+':'')+l[1])).join('')}`,
+settings:()=>[['General','History, notifications','general'],['Video','Playback and gestures','vset'],['Audio','Duration filter, scan list','aset'],['Coins and rewards','Wallet and ad-free','wallet']].map(a=>row(a[0],a[1],'gear',()=>go(a[2]))).join('')+toggle('games','Game Center','Show game content'),
+general:()=>row('Language','System default')+toggle('hideHistory','Do not show my history','Hide history on the home screen',0)+toggle('notify','Notifications','Updates and announcements')+toggle('logs','Share crash and usage data','Off unless you turn it on. Never includes media or file names.',0),
+vset:()=>toggle('name','Show video name','Names in the video list')+toggle('resume','Resume','Continue where you stopped')+toggle('gest','Gesture control','Seek, brightness, volume')+toggle('cont','Continuous play','Play the next video')+toggle('pip','Auto pop-up play','Small window when you leave',0)+toggle('dbl','Double tap to seek','10 seconds')+toggle('long','Long press speed','2x while holding')+toggle('zoom','Zoom and pan','Two fingers'),
+aset:()=>row('Audio duration',S.dur?`Hide files shorter than ${S.dur}s`:'Off','clock',()=>sheet('Hide audio shorter than',[0,10,30,60,90,120,180].map(d=>[d?d+' seconds':'Off',()=>{S.dur=d;draw()}])))+row('Manage Scan List','Choose folders to show','folder',()=>go('scan')),
+scan:()=>toggle('f1','Music','Sample folder')+toggle('f2','Downloads','Sample folder')+toggle('hidden','Show hidden folders','Names starting with a dot',0),
+about:()=>`<div class="card" style="text-align:center"><div class="brand">NOVA<b>▶</b></div><p class="sub">Version 1.0 prototype</p></div>`+['Check for update','Share Nova Player','Privacy Policy','Terms of Service','Help and Feedback'].map(n=>row(n,'','info',()=>toast(n+' needs the published app'))).join('')
+};
+const titles={downloads:'Downloads',transfer:'File Transfer',manage:'Media Manage',history:'History',recycle:'Recycle Bin',clean:'Clean',vault:'Private Vault',themes:'Theme Store',wallet:'Coin Wallet',settings:'Settings',general:'General',vset:'Video',aset:'Audio',scan:'Scan List',about:'About Us'};
+function draw(){const sub=S.stack[S.stack.length-1],id=sub||S.tab;const keep=$('main').scrollTop;if(S.sheetOpen)return;if($('sheet').hidden&&$('player').hidden)acts=[];
+$('top').innerHTML=sub?`<button class="ib" aria-label="Back" ${on(back)}>${ic('back')}</button><h1>${titles[sub]}</h1>`:`<h1>${S.tab==='video'?'<span class="brand">NOVA<b>▶</b></span>':{music:'Music',game:'Game Center',me:'Me'}[S.tab]}</h1>${S.tab==='me'?'':`<button class="ib" aria-label="Search" ${on(()=>{S.search^=1;S.q='';draw()})}>${ic('search')}</button>`}${S.tab==='video'?`<button class="ib" aria-label="Downloads" ${on(()=>go('downloads'))}>${ic('down')}</button>`:''}`;
+const searching=!sub&&S.search&&S.tab!=='me';
+$('main').innerHTML=(searching?`<input class="search" id="q" placeholder="Search" aria-label="Search" value="${S.q.replace(/"/g,'&quot;')}">`:'')+`<div id="body">${screens[id]()}</div>`;
+if(searching)$('q').oninput=e=>{S.q=e.target.value.toLowerCase();$('body').innerHTML=screens[id]()};
+$('main').scrollTop=id===S.last?keep:0;S.last=id;
+$('nav').hidden=!!sub;$('nav').style.display=sub?'none':'';
+$('nav').innerHTML=[['video','play','VIDEO'],['music','music','MUSIC'],['game','game','GAME'],['me','me','ME']].map(([t,i,n])=>`<button ${S.tab===t?'aria-current="page"':''} ${on(()=>{S.tab=t;S.q='';S.search=0;draw()})}>${ic(i)}${n}</button>`).join('')}
+draw();
+</script>
