@@ -1,6 +1,7 @@
 package com.dsnox.aurix
 
 import android.Manifest
+import android.app.Activity
 import android.content.ContentValues
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
@@ -74,10 +75,15 @@ class DeviceTest {
         assertEquals(0, wallet.balance())
     }
 
-    @Test(timeout = 180_000) fun everyScreenOpens() {
-        listOf(HomeActivity::class.java, MainActivity::class.java, MusicActivity::class.java,
-            VaultActivity::class.java, ThemesActivity::class.java, CoinsActivity::class.java,
-            SettingsActivity::class.java, FilesActivity::class.java, GameActivity::class.java,
-        ).forEach { screen -> ActivityScenario.launch(screen).use { Thread.sleep(1500) } }
-    }
+    private fun opens(screen: Class<out Activity>) = ActivityScenario.launch(screen).use { Thread.sleep(1500) }
+
+    @Test(timeout = 60_000) fun opensHome() { opens(HomeActivity::class.java) }
+    @Test(timeout = 60_000) fun opensMain() { opens(MainActivity::class.java) }
+    @Test(timeout = 60_000) fun opensMusic() { opens(MusicActivity::class.java) }
+    @Test(timeout = 60_000) fun opensVault() { opens(VaultActivity::class.java) }
+    @Test(timeout = 60_000) fun opensThemes() { opens(ThemesActivity::class.java) }
+    @Test(timeout = 60_000) fun opensCoins() { opens(CoinsActivity::class.java) }
+    @Test(timeout = 60_000) fun opensSettings() { opens(SettingsActivity::class.java) }
+    @Test(timeout = 60_000) fun opensFiles() { opens(FilesActivity::class.java) }
+    @Test(timeout = 60_000) fun opensGame() { opens(GameActivity::class.java) }
 }
