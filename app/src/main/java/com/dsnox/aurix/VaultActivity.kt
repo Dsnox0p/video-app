@@ -34,6 +34,11 @@ import kotlin.concurrent.thread
 
 /** PIN or fingerprint gate and the list of vault files. No ads, history or thumbnails here. */
 class VaultActivity : ComponentActivity() {
+    companion object {
+        /** Hides the screen from screenshots and recent apps. Only tests turn this off. */
+        @Volatile var secure = true
+    }
+
     private lateinit var vault: Vault
     private lateinit var frame: FrameLayout
     private lateinit var root: LinearLayout
@@ -66,7 +71,7 @@ class VaultActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         vault = Vault(this)
         incoming = intent.data
         root = LinearLayout(this).apply {
@@ -226,13 +231,14 @@ class VaultActivity : ComponentActivity() {
         setPadding(0, dp(4), 0, dp(4))
         listOf("VIDEO", "MUSIC").forEachIndexed { i, name ->
             val on = (i == 1) == music
-            addView(LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                setPadding(0, dp(10), 0, dp(6))
-                addView(context.label(name, 16f, if (on) ACCENT else TEXT).apply { typeface = Typeface.DEFAULT_BOLD })
+            addView(FrameLayout(context).apply {
+                addView(context.label(name, 16f, if (on) ACCENT else TEXT).apply {
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(12), 0, dp(12))
+                })
                 addView(View(context).apply { background = rounded(if (on) ACCENT else 0, 2) },
-                    LinearLayout.LayoutParams(dp(56), dp(3)).apply { topMargin = dp(6) })
+                    FrameLayout.LayoutParams(-1, dp(3), Gravity.BOTTOM))
                 setOnClickListener { music = i == 1; list() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }

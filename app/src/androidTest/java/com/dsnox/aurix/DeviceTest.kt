@@ -25,7 +25,7 @@ class DeviceTest {
         Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO,
         Manifest.permission.POST_NOTIFICATIONS)
 
-    @org.junit.Before fun adsOff() { Ads.enabled = false }
+    @org.junit.Before fun adsOff() { Ads.enabled = false; VaultActivity.secure = false }
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val data = ByteArray(3_000_000) { (it % 253).toByte() }
