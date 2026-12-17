@@ -26,6 +26,7 @@ object Themes {
             Color.parseColor(card), Color.parseColor(accent), animated)
 
     val all = listOf(
+        t("nova", "Nova", "Basic", 0, "#0F0F10", "#0F0F10", "#1C1C1F", "#2ECC71"),
         t("midnight", "Midnight", "Basic", 0, "#0E0B1A", "#0E0B1A", "#1B1630", "#8B7CFF"),
         t("black", "Pure Black", "Basic", 0, "#000000", "#000000", "#16161A", "#7DA2FF"),
         t("ocean", "Ocean", "Basic", 0, "#06141F", "#0B2233", "#12293A", "#35C6F4"),

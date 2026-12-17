@@ -89,6 +89,55 @@ class DeviceTest {
         }
     }
 
+    /** Not a check: saves pictures of the main screens so the design can be reviewed. */
+    @Test(timeout = 150_000) fun savesScreenshots() {
+        val store = Store(context)
+        val seeded = listOf("Camera", "Telegram", "Movies", "WhatsApp Video").mapIndexed { i, folder ->
+            val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, "sample-$i.mp4")
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/$folder/")
+            })!!
+            context.contentResolver.openOutputStream(uri)!!.use { out ->
+                InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.copyTo(out) }
+            }
+            if (i < 2) ActivityScenario.launch<PlayerActivity>(
+                Intent(context, PlayerActivity::class.java).setData(uri)).use { Thread.sleep(2500) }
+            uri
+        }
+        fun shot(name: String, screen: Class<out Activity>, page: String? = null, tab: String? = null) {
+            val intent = Intent(context, screen).apply { if (page != null) putExtra("page", page) }
+            ActivityScenario.launch<Activity>(intent).use { scenario ->
+                Thread.sleep(2500)
+                if (tab != null) {
+                    scenario.onActivity { activity ->
+                        val found = ArrayList<android.view.View>()
+                        activity.window.decorView.findViewsWithText(found, tab, android.view.View.FIND_VIEWS_WITH_TEXT)
+                        (found.firstOrNull()?.parent as? android.view.View)?.performClick()
+                    }
+                    Thread.sleep(1200)
+                }
+                val picture = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                val target = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    ContentValues().apply {
+                        put(MediaStore.Images.Media.DISPLAY_NAME, "$name.png")
+                        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                        put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/NovaShots/")
+                    })!!
+                context.contentResolver.openOutputStream(target)!!.use {
+                    picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                }
+            }
+        }
+        shot("1-video", MainActivity::class.java)
+        shot("2-folder", MainActivity::class.java, tab = "Folder")
+        shot("3-me", MeActivity::class.java)
+        shot("4-history", HistoryActivity::class.java)
+        shot("5-about", SettingsActivity::class.java, page = "about")
+        seeded.forEach { context.contentResolver.delete(it, null, null) }
+        store.clearHistory()
+    }
+
     @Test(timeout = 60_000) fun opensMain() { opens(MainActivity::class.java) }
     @Test(timeout = 60_000) fun opensMusic() { opens(MusicActivity::class.java) }
     @Test(timeout = 60_000) fun opensVault() { opens(VaultActivity::class.java) }
@@ -111,7 +160,7 @@ class DeviceTest {
 
     @Test(timeout = 90_000) fun extractsAudio() {
         val source = clip()
-        assertEquals("Music/Aurix", AudioExtractor.extract(context, source, "clip-audio"))
+        assertEquals("Music/NovaPlayer", AudioExtractor.extract(context, source, "clip-audio"))
         context.contentResolver.delete(source, null, null)
     }
 

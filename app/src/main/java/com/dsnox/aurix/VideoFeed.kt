@@ -23,7 +23,7 @@ sealed class Item {
 
 /** Thumbnail with the duration in a corner and a progress line for partly watched videos. */
 fun Context.thumbnail(video: Video, resume: Long, width: Int, height: Int) = FrameLayout(this).apply {
-    background = rounded(Color.parseColor("#2A2348"), 10)
+    background = rounded(Color.parseColor("#29292D"), 10)
     clipToOutline = true
     addView(ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -58,7 +58,12 @@ class FeedAdapter(
         notifyDataSetChanged()
     }
 
-    fun span(position: Int) = if (grid && items[position] is Item.Clip) 1 else 2
+    /** Out of 6 columns: folders sit three to a row, grid videos two. */
+    fun span(position: Int) = when {
+        items[position] is Item.Folder -> 2
+        grid && items[position] is Item.Clip -> 3
+        else -> 6
+    }
 
     class Holder(val box: FrameLayout) : RecyclerView.ViewHolder(box)
 
@@ -74,14 +79,25 @@ class FeedAdapter(
         h.box.addView(when (val item = items[position]) {
             is Item.Block -> item.make()
             is Item.Month -> c.label(item.name, 17f).apply { setPadding(c.dp(16), c.dp(12), 0, c.dp(4)) }
-            is Item.Folder -> c.label("📁  ${item.name}\n${item.count} videos", 15f).apply {
-                setPadding(c.dp(16), c.dp(14), c.dp(16), c.dp(14))
-                background = c.rounded(CARD, 14)
-                setOnClickListener { folder(item.name) }
-                layoutParams = FrameLayout.LayoutParams(-1, -2).apply { setMargins(c.dp(10), c.dp(5), c.dp(10), c.dp(5)) }
-            }
+            is Item.Folder -> folderTile(c, item)
             is Item.Clip -> if (grid) card(c, item) else row(c, item)
         })
+    }
+
+    private fun folderTile(c: Context, item: Item.Folder) = LinearLayout(c).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(c.dp(6), c.dp(14), c.dp(6), c.dp(10))
+        addView(ImageView(c).apply { setImageResource(R.drawable.ic_folder) },
+            LinearLayout.LayoutParams(c.dp(84), c.dp(68)))
+        addView(c.label(item.name, 14f).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(0, c.dp(8), 0, 0)
+        })
+        addView(c.label("${item.count} videos", 12f, MUTED).apply { gravity = Gravity.CENTER })
+        setOnClickListener { folder(item.name) }
     }
 
     private fun details(v: Video) =

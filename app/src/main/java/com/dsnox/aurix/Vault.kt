@@ -198,12 +198,12 @@ class Vault(private val context: Context) {
         remove(item.id)
     }
 
-    /** Restores to the original folder, or to Movies/Aurix if Android does not allow that folder. */
+    /** Restores to the original folder, or to Movies/NovaPlayer if Android does not allow that folder. */
     fun restoreOriginal(item: VaultItem, progress: (Int) -> Unit): String {
         val resolver = context.contentResolver
         if (Build.VERSION.SDK_INT >= 29) {
             val allowed = listOf("Movies/", "DCIM/", "Pictures/").any { item.folder.startsWith(it) }
-            val folder = if (allowed) item.folder else "Movies/Aurix/"
+            val folder = if (allowed) item.folder else "Movies/NovaPlayer/"
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, item.name)
                 put(MediaStore.Video.Media.MIME_TYPE, item.mime)
@@ -227,7 +227,7 @@ class Vault(private val context: Context) {
             return folder
         }
         @Suppress("DEPRECATION")
-        val movies = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Aurix")
+        val movies = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "NovaPlayer")
         movies.mkdirs()
         var target = File(movies, item.name)
         if (target.exists()) target = File(movies, "${System.currentTimeMillis()}_${item.name}")
@@ -243,6 +243,6 @@ class Vault(private val context: Context) {
         }
         MediaScannerConnection.scanFile(context, arrayOf(target.path), null, null)
         remove(item.id)
-        return "Movies/Aurix/"
+        return "Movies/NovaPlayer/"
     }
 }

@@ -41,7 +41,7 @@ class SettingsActivity : ComponentActivity() {
             "general" to "General\nHistory, permissions",
             "video" to "Video\nPlayback, gestures, orientation",
             "audio" to "Audio\nDuration filter, folders",
-            "about" to "About\nVersion, privacy",
+            "about" to "About Us\nVersion, privacy",
         ).forEach { (page, text) ->
             content.addView(button(text) {
                 startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", page))
@@ -143,8 +143,20 @@ class SettingsActivity : ComponentActivity() {
     }
 
     private fun about() {
-        content.addView(title("About"))
-        content.addView(note("Aurix Player ${packageManager.getPackageInfo(packageName, 0).versionName}"))
+        content.addView(title("About Us"))
+        content.addView(android.widget.ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) },
+            LinearLayout.LayoutParams(dp(88), dp(88)).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL })
+        content.addView(label("Nova Player", 24f).apply {
+            gravity = android.view.Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(0, dp(12), 0, 0)
+        })
+        content.addView(note("Version ${packageManager.getPackageInfo(packageName, 0).versionName}").apply {
+            gravity = android.view.Gravity.CENTER
+        })
+        content.addView(label("Nova Player ek video aur music player hai: gestures, subtitles, background play, " +
+            "playlists, private vault, themes aur 2048 game. Ye free hai aur ads se chalta hai. " +
+            "Koi VIP ya subscription nahi.", 15f).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
         content.addView(button("Naya version dekho") {
             runCatching {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dsnox0p/video-app/releases")))

@@ -75,7 +75,7 @@ private class EntryAdapter : RecyclerView.Adapter<EntryAdapter.Holder>() {
         }
         val art = ImageView(c).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = c.rounded(Color.parseColor("#2A2348"), 10)
+            background = c.rounded(Color.parseColor("#29292D"), 10)
             clipToOutline = true
         }
         val title = c.label("", 15f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
@@ -183,7 +183,7 @@ class MusicActivity : ComponentActivity() {
         }
         mini = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = rounded(Color.parseColor("#2A2150"), 16)
+            background = rounded(Color.parseColor("#232327"), 16)
             setPadding(dp(16), dp(6), dp(8), dp(6))
             visibility = View.GONE
             addView(miniTitle, LinearLayout.LayoutParams(0, -2, 1f))
@@ -375,7 +375,7 @@ class MusicActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             fitsSystemWindows = true
-            setBackgroundColor(Color.parseColor("#0E0B1A"))
+            setBackgroundColor(Color.parseColor("#0F0F10"))
             addView(art, LinearLayout.LayoutParams(dp(240), 0, 1f).apply { setMargins(0, dp(24), 0, dp(16)) })
             addView(title)
             addView(artist)

@@ -1,6 +1,9 @@
 package com.dsnox.aurix
 
 import android.app.Activity
+import android.content.Context
+import android.graphics.Typeface
+import android.widget.ImageView
 import android.graphics.Color
 import android.view.Gravity
 import android.view.View
@@ -23,7 +26,25 @@ fun Activity.column() = LinearLayout(this).apply {
     setPadding(dp(12), dp(8), dp(12), dp(16))
 }
 
-fun Activity.title(text: String) = label(text, 22f).apply { setPadding(dp(4), dp(8), dp(4), dp(10)) }
+/** Screen heading with a back arrow. */
+fun Activity.title(text: String) = LinearLayout(this).apply {
+    gravity = Gravity.CENTER_VERTICAL
+    setPadding(0, dp(4), 0, dp(10))
+    addView(iconButton(R.drawable.ic_back, "Back") { finish() })
+    addView(label(text, 22f).apply {
+        typeface = Typeface.DEFAULT_BOLD
+        setPadding(dp(8), 0, 0, 0)
+    })
+}
+
+fun Context.iconButton(icon: Int, description: String, click: () -> Unit) = ImageView(this).apply {
+    setImageResource(icon)
+    scaleType = ImageView.ScaleType.CENTER
+    contentDescription = description
+    minimumWidth = dp(48)
+    minimumHeight = dp(48)
+    setOnClickListener { click() }
+}
 
 fun Activity.note(text: String) = label(text, 13f, MUTED).apply { setPadding(dp(4), dp(4), dp(4), dp(10)) }
 

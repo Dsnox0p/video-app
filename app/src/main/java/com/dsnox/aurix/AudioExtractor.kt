@@ -25,7 +25,7 @@ object AudioExtractor {
         try {
             copy(context, source, temp)
             publish(context, temp, "$name.m4a")
-            return "Music/Aurix"
+            return "Music/NovaPlayer"
         } finally {
             temp.delete()
         }
@@ -72,7 +72,7 @@ object AudioExtractor {
             val values = ContentValues().apply {
                 put(MediaStore.Audio.Media.DISPLAY_NAME, name)
                 put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
-                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Aurix/")
+                put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/NovaPlayer/")
                 put(MediaStore.Audio.Media.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
@@ -87,7 +87,7 @@ object AudioExtractor {
             }
         } else {
             @Suppress("DEPRECATION")
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "Aurix")
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "NovaPlayer")
             dir.mkdirs()
             var target = File(dir, name)
             if (target.exists()) target = File(dir, "${System.currentTimeMillis()}_$name")

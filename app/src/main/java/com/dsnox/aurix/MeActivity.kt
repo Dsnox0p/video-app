@@ -3,9 +3,12 @@ package com.dsnox.aurix
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
+import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -25,56 +28,81 @@ class MeActivity : ComponentActivity() {
 
         val coins = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#5B4BE0"), Color.parseColor("#9A3CF0"))).apply {
-                cornerRadius = dp(18).toFloat()
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#FFD978"), Color.parseColor("#F29A2E"))).apply {
+                cornerRadius = dp(16).toFloat()
             }
-            setPadding(dp(8), dp(20), dp(8), dp(20))
+            setPadding(dp(8), dp(22), dp(8), dp(22))
         }
+        val ink = Color.parseColor("#3A2400")
         val left = wallet.adFreeLeft()
-        listOf("${wallet.balance()}\nMere coins", "🪙\nCoin kamao",
-            if (left > 0) "${Logic.time(left)}\nAd-free baaki" else "🚫\nAd-free lo").forEach { text ->
-            coins.addView(label(text, 15f).apply {
+        listOf("${wallet.balance()}" to "My coin ▸", "+${Config.REWARD_COINS}" to "Get coin ▸",
+            (if (left > 0) Logic.time(left) else "AD✕") to (if (left > 0) "Ad-free baaki" else "Ad-free ▸"),
+        ).forEach { (big, small) ->
+            coins.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
+                addView(context.label(big, 24f, ink).apply { typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+                addView(context.label(small, 13f, ink).apply { gravity = Gravity.CENTER })
                 setOnClickListener { go<CoinsActivity>() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        content.addView(coins, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(8), 0, dp(12)) })
+        content.addView(coins, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), dp(8), dp(4), dp(8)) })
 
-        val tiles = listOf<Pair<String, () -> Unit>>(
-            "🎧\nAudio nikalo" to { go<ExtractActivity>() },
-            "🔒\nPrivacy Vault" to { go<VaultActivity>() },
-            "📁\nFile manager" to { go<FilesActivity>() },
-            "👕\nTheme" to { go<ThemesActivity>() },
-            "🕘\nHistory" to { go<HistoryActivity>() },
-            "🧹\nClean" to { go<CleanActivity>() },
+        val tiles = listOf<Triple<String, Int, () -> Unit>>(
+            Triple("MP3 Converter", R.drawable.ic_audio) { go<ExtractActivity>() },
+            Triple("Privacy", R.drawable.ic_vault) { go<VaultActivity>() },
+            Triple("Media Manage", R.drawable.ic_files) { go<FilesActivity>() },
+            Triple("Theme", R.drawable.ic_theme) { go<ThemesActivity>() },
+            Triple("History", R.drawable.ic_history) { go<HistoryActivity>() },
+            Triple("Clean", R.drawable.ic_clean) { go<CleanActivity>() },
         )
         tiles.chunked(3).forEach { group ->
             val row = LinearLayout(this)
-            group.forEach { (text, click) ->
-                row.addView(label(text, 13f).apply {
+            group.forEach { (text, icon, click) ->
+                row.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
                     gravity = Gravity.CENTER
-                    minHeight = dp(84)
-                    setLineSpacing(dp(4).toFloat(), 1f)
+                    setPadding(0, dp(16), 0, dp(16))
+                    addView(ImageView(context).apply { setImageResource(icon) },
+                        LinearLayout.LayoutParams(dp(36), dp(36)))
+                    addView(context.label(text, 13f).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) })
                     setOnClickListener { click() }
                 }, LinearLayout.LayoutParams(0, -2, 1f))
             }
             content.addView(row)
         }
+        content.addView(View(this).apply { setBackgroundColor(CARD) },
+            LinearLayout.LayoutParams(-1, dp(8)).apply { setMargins(0, dp(6), 0, dp(6)) })
 
-        content.addView(button("⚙  Settings") { go<SettingsActivity>() })
-        content.addView(button("♻  Recycle bin") { go<TrashActivity>() })
-        content.addView(button("↗  App share karo") {
+        fun entry(text: String, icon: Int, click: () -> Unit) {
+            content.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(56)
+                setPadding(dp(8), 0, dp(8), 0)
+                addView(ImageView(context).apply { setImageResource(icon) }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                addView(context.label(text, 16f).apply { setPadding(dp(20), 0, 0, 0) })
+                setOnClickListener { click() }
+            })
+            content.addView(View(this).apply { setBackgroundColor(CARD) },
+                LinearLayout.LayoutParams(-1, dp(1)).apply { marginStart = dp(54) })
+        }
+        entry("Settings", R.drawable.ic_settings) { go<SettingsActivity>() }
+        entry("Recycle Bin", R.drawable.ic_trash) { go<TrashActivity>() }
+        entry("App share karo", R.drawable.ic_share) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
-                "Aurix Player: https://github.com/Dsnox0p/video-app/releases")
+                "Nova Player: https://github.com/Dsnox0p/video-app/releases")
             startActivity(Intent.createChooser(send, "Share"))
-        })
-        content.addView(button("❓  Help") {
+        }
+        entry("Help", R.drawable.ic_help) {
             AlertDialog.Builder(this).setTitle("Help").setMessage(
                 "Video screen par swipe: aage-peeche.\nBaayi taraf upar-neeche: brightness.\nDaayi taraf: volume.\n" +
                     "Double tap: 10 second. Dabaye rakho: tez speed. Do ungli: zoom.\n\nVideo ko chhupane ke liye ⋮ → Vault mein bhejo.")
                 .setPositiveButton("OK", null).show()
-        })
+        }
+        entry("About Us", R.drawable.ic_info) {
+            startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", "about"))
+        }
 
         val ad = FrameLayout(this)
         themed(LinearLayout(this).apply {

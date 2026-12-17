@@ -64,9 +64,17 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(8), dp(6))
         }
-        header.addView(label("AURIX", 26f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(icon("🔍", "Search") {
+        header.addView(label("", 28f).apply {
+            typeface = android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL)
+            text = android.text.SpannableString("NOVAplayer").apply {
+                setSpan(android.text.style.ForegroundColorSpan(ACCENT), 4, length, 0)
+                setSpan(android.text.style.RelativeSizeSpan(0.7f), 4, length, 0)
+            }
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(iconButton(R.drawable.ic_trash, "Recycle bin") {
+            startActivity(Intent(this, TrashActivity::class.java))
+        })
+        header.addView(iconButton(R.drawable.ic_search, "Search") {
             search.visibility = if (search.visibility == View.VISIBLE) View.GONE else View.VISIBLE
             if (search.visibility == View.GONE) search.setText("") else search.requestFocus()
         })
@@ -85,7 +93,7 @@ class MainActivity : ComponentActivity() {
             })
         }
         val list = RecyclerView(this).apply {
-            layoutManager = GridLayoutManager(context, 2).apply {
+            layoutManager = GridLayoutManager(context, 6).apply {
                 spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                     override fun getSpanSize(position: Int) = this@MainActivity.adapter.span(position)
                 }
@@ -103,14 +111,6 @@ class MainActivity : ComponentActivity() {
         model.videos.observe(this) { render() }
         model.error.observe(this) { render() }
         if (!granted()) request()
-    }
-
-    private fun icon(symbol: String, description: String, click: () -> Unit) = label(symbol, 20f).apply {
-        gravity = Gravity.CENTER
-        minWidth = dp(48)
-        minHeight = dp(48)
-        contentDescription = description
-        setOnClickListener { click() }
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
         box.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(label("History", 18f).apply { setPadding(dp(16), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(icon("🗑", "Clear history") { store.clearHistory(); render() })
+            addView(iconButton(R.drawable.ic_trash, "Clear history") { store.clearHistory(); render() })
         })
         val strip = LinearLayout(this).apply { setPadding(dp(8), 0, dp(8), 0) }
         recent.forEach { v ->
@@ -191,14 +191,21 @@ class MainActivity : ComponentActivity() {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(dp(4), dp(8), dp(4), 0)
         listOf("Video", "Folder", "Playlist").forEachIndexed { i, name ->
-            addView(label(name, 17f, if (i == tab) ACCENT else MUTED).apply {
-                setPadding(dp(12), dp(10), dp(12), dp(10))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(12), dp(10), dp(12), dp(6))
+                addView(context.label(name, 17f, if (i == tab) ACCENT else TEXT).apply {
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                })
+                addView(View(context).apply { background = rounded(if (i == tab) ACCENT else 0, 2) },
+                    LinearLayout.LayoutParams(dp(28), dp(3)).apply { topMargin = dp(4) })
                 setOnClickListener { tab = i; folder = null; render() }
             })
         }
         addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-        addView(icon("⇅", "Sort") { chooseSort() })
-        addView(icon(if (adapter.grid) "☰" else "▦", "List or grid") {
+        addView(iconButton(R.drawable.ic_sort, "Sort") { chooseSort() })
+        addView(iconButton(if (adapter.grid) R.drawable.ic_list else R.drawable.ic_grid, "List or grid") {
             prefs.set("grid", !prefs.on("grid", false))
             render()
         })

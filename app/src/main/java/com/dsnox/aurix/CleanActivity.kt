@@ -31,7 +31,7 @@ class CleanActivity : ComponentActivity() {
         val content = column()
         content.addView(title("Clean"))
         content.addView(note("Storage $used% bhara hai, ${Logic.size(stat.availableBytes)} khali"))
-        content.addView(button("Aurix ka cache saaf karo (${Logic.size(size(cacheDir))})") {
+        content.addView(button("Nova Player ka cache saaf karo (${Logic.size(size(cacheDir))})") {
             coil.Coil.imageLoader(this).memoryCache?.clear()
             cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             build()

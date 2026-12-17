@@ -181,7 +181,7 @@ class PlayerActivity : ComponentActivity() {
         var pinched = false
         val hint: TextView = label("", 18f).apply {
             setPadding(dp(18), dp(10), dp(18), dp(10))
-            background = rounded(Color.parseColor("#CC1B1630"), 12)
+            background = rounded(Color.parseColor("#CC1C1C1F"), 12)
             visibility = View.GONE
         }
         addContentView(hint, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))

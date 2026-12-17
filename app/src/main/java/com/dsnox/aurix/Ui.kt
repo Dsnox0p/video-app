@@ -15,7 +15,7 @@ import coil.request.videoFrameMillis
 
 val ACCENT get() = Themes.current.accent
 val CARD get() = Themes.current.card
-val MUTED = Color.parseColor("#9C95B8")
+val MUTED = Color.parseColor("#9E9EA4")
 
 fun Context.dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -58,7 +58,7 @@ class RowAdapter(
         }
         val thumb = ImageView(c).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            background = c.rounded(Color.parseColor("#2A2348"), 10)
+            background = c.rounded(Color.parseColor("#29292D"), 10)
             clipToOutline = true
         }
         val title = c.label("", 15f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }

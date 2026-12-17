@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <application
         android:name=".AurixApp"
-        android:label="Aurix Player"
+        android:label="Nova Player"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:requestLegacyExternalStorage="true"

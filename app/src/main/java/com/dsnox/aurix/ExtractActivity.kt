@@ -18,7 +18,7 @@ class ExtractActivity : ComponentActivity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val content = column()
         content.addView(title("Audio nikalo"))
-        content.addView(note("Video dabao. Uski awaaz M4A file banke Music/Aurix mein save hogi. " +
+        content.addView(note("Video dabao. Uski awaaz M4A file banke Music/NovaPlayer mein save hogi. " +
             "Videos yahan na dikhein to pehle Video tab mein permission do."))
         content.addView(list)
         themed(ScrollView(this).apply { fitsSystemWindows = true; addView(content) })
