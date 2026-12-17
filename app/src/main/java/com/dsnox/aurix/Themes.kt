@@ -80,7 +80,7 @@ class MovingGradient(private val a: Int, private val b: Int, private val moves: 
         val h = bounds.height().toFloat()
         paint.shader = LinearGradient(w * phase, 0f, w * (1 - phase), h, a, b, Shader.TileMode.MIRROR)
         canvas.drawRect(bounds, paint)
-        if (moves && !animator.isStarted && isVisible) animator.start()
+        if (moves && ValueAnimator.areAnimatorsEnabled() && !animator.isStarted && isVisible) animator.start()
     }
 
     override fun setVisible(visible: Boolean, restart: Boolean): Boolean {
