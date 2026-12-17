@@ -4,7 +4,7 @@ Android media player. APKs are under **Releases**.
 
 ## Features
 Video player and playlists, music player, private vault, file manager, themes, coins and rewarded ads, games (2048),
-settings. Download manager and QR transfer were removed from scope.
+settings, recycle bin, cleaner, audio extraction (M4A). Download manager and QR transfer were removed from scope.
 
 Differences from the original specification: storage uses SharedPreferences (not Room/DataStore), there is one app
 module, and there is no server-side reward validation.

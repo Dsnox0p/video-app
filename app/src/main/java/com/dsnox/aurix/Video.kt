@@ -11,4 +11,6 @@ data class Video(
     val size: Long,
     val added: Long,
     val path: String,
+    val width: Int = 0,
+    val height: Int = 0,
 )

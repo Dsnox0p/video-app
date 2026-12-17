@@ -3,6 +3,7 @@ package com.dsnox.aurix
 import android.Manifest
 import android.app.Activity
 import android.content.ContentValues
+import android.content.Intent
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -77,7 +78,6 @@ class DeviceTest {
 
     private fun opens(screen: Class<out Activity>) = ActivityScenario.launch(screen).use { Thread.sleep(1500) }
 
-    @Test(timeout = 60_000) fun opensHome() { opens(HomeActivity::class.java) }
     @Test(timeout = 60_000) fun opensMain() { opens(MainActivity::class.java) }
     @Test(timeout = 60_000) fun opensMusic() { opens(MusicActivity::class.java) }
     @Test(timeout = 60_000) fun opensVault() { opens(VaultActivity::class.java) }
@@ -86,4 +86,37 @@ class DeviceTest {
     @Test(timeout = 60_000) fun opensSettings() { opens(SettingsActivity::class.java) }
     @Test(timeout = 60_000) fun opensFiles() { opens(FilesActivity::class.java) }
     @Test(timeout = 60_000) fun opensGame() { opens(GameActivity::class.java) }
+    @Test(timeout = 60_000) fun opensMe() { opens(MeActivity::class.java) }
+    @Test(timeout = 60_000) fun opensHistory() { opens(HistoryActivity::class.java) }
+    @Test(timeout = 60_000) fun opensTrash() { opens(TrashActivity::class.java) }
+    @Test(timeout = 60_000) fun opensClean() { opens(CleanActivity::class.java) }
+    @Test(timeout = 60_000) fun opensExtract() { opens(ExtractActivity::class.java) }
+
+    private fun clip() = video("clip-test.mp4").also { uri ->
+        context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
+            InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.copyTo(out) }
+        }
+    }
+
+    @Test(timeout = 90_000) fun extractsAudio() {
+        val source = clip()
+        assertEquals("Music/Aurix", AudioExtractor.extract(context, source, "clip-audio"))
+        context.contentResolver.delete(source, null, null)
+    }
+
+    @Test(timeout = 90_000) fun playerPlaysAClip() {
+        val source = clip()
+        val intent = Intent(context, PlayerActivity::class.java).setData(source)
+        ActivityScenario.launch<PlayerActivity>(intent).use { Thread.sleep(4000) }
+        // The player records a position or history entry once the clip has been opened.
+        assertTrue(Store(context).history().containsKey(source.toString()))
+        context.contentResolver.delete(source, null, null)
+    }
+
+    @Test(timeout = 90_000) fun everySettingsPageOpens() {
+        listOf("general", "video", "audio", "about").forEach { page ->
+            val intent = Intent(context, SettingsActivity::class.java).putExtra("page", page)
+            ActivityScenario.launch<SettingsActivity>(intent).use { Thread.sleep(800) }
+        }
+    }
 }

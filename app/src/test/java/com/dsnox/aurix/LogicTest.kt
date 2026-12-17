@@ -45,4 +45,11 @@ class LogicTest {
         assertEquals(8, points)
         assertEquals(listOf(0, 0, 4, 4), Logic.slide(board, 1).first.take(4))
     }
+
+    @Test fun labelsResolutionAndFolder() {
+        assertEquals("1080p", Logic.resolution(1920, 1080))
+        assertEquals("720p", Logic.resolution(720, 1280))
+        assertEquals("", Logic.resolution(0, 0))
+        assertEquals("Movies", Logic.folderName("/storage/emulated/0/Movies/a.mp4"))
+    }
 }

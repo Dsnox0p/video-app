@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,29 +12,29 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
+/** Video home: history strip, then all videos, folders or playlists. */
 class MainActivity : ComponentActivity() {
     private val model: LibraryViewModel by viewModels()
     private lateinit var store: Store
-    private lateinit var adapter: RowAdapter
+    private lateinit var prefs: Prefs
+    private lateinit var adapter: FeedAdapter
     private lateinit var search: EditText
-    private lateinit var status: TextView
-    private lateinit var action: Button
-    private lateinit var sortButton: TextView
-    private val tabs = mutableListOf<TextView>()
     private var tab = 0
     private var folder: String? = null
-    private var sort = 0
+    private var shownTheme = ""
     private val sorts = arrayOf("Newest", "Name", "Size", "Duration")
 
     private val permission =
@@ -54,61 +53,49 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         store = Store(this)
+        prefs = Prefs(this)
         tab = state?.getInt("tab") ?: 0
         folder = state?.getString("folder")
-        sort = getPreferences(MODE_PRIVATE).getInt("sort", 0)
         val files = FileActions(this) { model.load() }
-        adapter = RowAdapter(::open, files::menu)
+        adapter = FeedAdapter(::open, files::menu) { folder = it; render() }
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(8))
+            setPadding(dp(16), dp(10), dp(8), dp(6))
         }
-        header.addView(label("Videos", 22f), LinearLayout.LayoutParams(0, -2, 1f))
-        sortButton = label("", 13f, ACCENT).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(CARD, 20)
-            setOnClickListener { chooseSort() }
-        }
-        header.addView(sortButton)
-
+        header.addView(label("AURIX", 26f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD },
+            LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(icon("🔍", "Search") {
+            search.visibility = if (search.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            if (search.visibility == View.GONE) search.setText("") else search.requestFocus()
+        })
         search = EditText(this).apply {
             hint = "Video ya folder dhoondo"
             setSingleLine()
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT)
             setHintTextColor(MUTED)
             background = rounded(CARD, 14)
             setPadding(dp(16), dp(10), dp(16), dp(10))
+            visibility = View.GONE
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = render()
                 override fun afterTextChanged(s: Editable?) {}
             })
         }
-        status = label("", 12f, MUTED).apply { setPadding(dp(18), dp(8), dp(18), dp(4)) }
-        action = Button(this)
         val list = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(context)
+            layoutManager = GridLayoutManager(context, 2).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int) = this@MainActivity.adapter.span(position)
+                }
+            }
             adapter = this@MainActivity.adapter
         }
-        val nav = LinearLayout(this)
-        listOf("Videos", "Folders", "Playlists", "History").forEachIndexed { i, name ->
-            val t = label(name).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(16), 0, dp(16))
-                setOnClickListener { tab = i; folder = null; render() }
-            }
-            tabs += t
-            nav.addView(t, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-
         root.addView(header)
         root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), 0, dp(10), 0) })
-        root.addView(status)
-        root.addView(action)
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(nav)
+        root.addView(bottomBar(0))
         themed(root)
         shownTheme = Themes.current.id
 
@@ -118,13 +105,19 @@ class MainActivity : ComponentActivity() {
         if (!granted()) request()
     }
 
+    private fun icon(symbol: String, description: String, click: () -> Unit) = label(symbol, 20f).apply {
+        gravity = Gravity.CENTER
+        minWidth = dp(48)
+        minHeight = dp(48)
+        contentDescription = description
+        setOnClickListener { click() }
+    }
+
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
         out.putInt("tab", tab)
         out.putString("folder", folder)
     }
-
-    private var shownTheme = ""
 
     override fun onResume() {
         super.onResume()
@@ -146,120 +139,143 @@ class MainActivity : ComponentActivity() {
         render()
     }
 
+    private fun sorted(list: List<Video>) = when (prefs.number("sort", 0)) {
+        1 -> list.sortedBy { it.name.lowercase() }
+        2 -> list.sortedByDescending { it.size }
+        3 -> list.sortedByDescending { it.duration }
+        else -> list.sortedByDescending { it.added }
+    }
+
+    private fun visibleVideos(): List<Video> {
+        val hidden = prefs.hidden("video")
+        return model.videos.value.orEmpty().filter { it.folder !in hidden }
+    }
+
+    /** The videos behind the current view, in the order shown; also the play queue. */
+    private fun current(): List<Video> {
+        val q = search.text.toString().trim().lowercase()
+        val matching = visibleVideos().filter { q.isEmpty() || "${it.name} ${it.folder}".lowercase().contains(q) }
+        val name = folder
+        return when {
+            tab == 2 && name != null -> {
+                val byUri = matching.associateBy { it.uri.toString() }
+                store.tracks(name).mapNotNull { byUri[it] }
+            }
+            else -> sorted(matching.filter { tab != 1 || name == null || it.folder == name })
+        }
+    }
+
+    private fun history(): View {
+        val byUri = visibleVideos().associateBy { it.uri.toString() }
+        val recent = store.history().entries.sortedByDescending { it.value }.mapNotNull { byUri[it.key] }.take(10)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (recent.isEmpty() || !prefs.on("showHistory")) return box
+        box.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(label("History", 18f).apply { setPadding(dp(16), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(icon("🗑", "Clear history") { store.clearHistory(); render() })
+        })
+        val strip = LinearLayout(this).apply { setPadding(dp(8), 0, dp(8), 0) }
+        recent.forEach { v ->
+            strip.addView(thumbnail(v, store.position(v.uri.toString()), dp(148), dp(84)).apply {
+                (layoutParams as LinearLayout.LayoutParams).setMargins(dp(4), 0, dp(4), 0)
+                contentDescription = v.name
+                setOnClickListener { play(v, listOf(v)) }
+            })
+        }
+        box.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) })
+        return box
+    }
+
+    private fun tabs() = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(4), dp(8), dp(4), 0)
+        listOf("Video", "Folder", "Playlist").forEachIndexed { i, name ->
+            addView(label(name, 17f, if (i == tab) ACCENT else MUTED).apply {
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+                setOnClickListener { tab = i; folder = null; render() }
+            })
+        }
+        addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+        addView(icon("⇅", "Sort") { chooseSort() })
+        addView(icon(if (adapter.grid) "☰" else "▦", "List or grid") {
+            prefs.set("grid", !prefs.on("grid", false))
+            render()
+        })
+    }
+
     private fun chooseSort() {
         AlertDialog.Builder(this).setTitle("Sort by")
-            .setSingleChoiceItems(sorts, sort) { d, which ->
-                sort = which
-                getPreferences(MODE_PRIVATE).edit().putInt("sort", which).apply()
+            .setSingleChoiceItems(sorts, prefs.number("sort", 0)) { d, which ->
+                prefs.set("sort", which)
                 d.dismiss()
                 render()
             }.show()
     }
 
+    private fun note(text: String, click: (() -> Unit)? = null) = Item.Block {
+        label(text, 13f, if (click == null) MUTED else ACCENT).apply {
+            setPadding(dp(16), dp(10), dp(16), dp(10))
+            if (click != null) setOnClickListener { click() }
+        }
+    }
+
     private fun render() {
-        tabs.forEachIndexed { i, t -> t.setTextColor(if (i == tab) ACCENT else MUTED) }
         back.isEnabled = folder != null
-        sortButton.text = "Sort: ${sorts[sort]}"
-        sortButton.visibility = if (tab >= 2) View.GONE else View.VISIBLE
+        adapter.grid = prefs.on("grid", false)
+        adapter.showNames = prefs.on("showName")
 
+        val items = mutableListOf<Item>()
         if (!granted()) {
-            adapter.submit(emptyList())
-            status.text = "Videos dikhane ke liye permission chahiye. Button kaam na kare to Settings se allow karo."
-            action.visibility = View.VISIBLE
-            action.text = "Allow video access"
-            action.setOnClickListener { request() }
-            if (!shouldShowRequestPermissionRationale(permission)) {
-                action.setOnLongClickListener {
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                    true
-                }
-                action.text = "Allow (lamba dabao: Settings)"
+            items += note("Videos dikhane ke liye permission chahiye.")
+            items += note("Allow video access") { request() }
+            items += note("Button kaam na kare to yahan se Settings kholo") {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
-            return
+            return adapter.submit(items)
         }
+        if (folder == null && search.text.isEmpty()) items += Item.Block { history() }
+        items += Item.Block { tabs() }
+        model.error.value?.let { items += note(it) }
 
-        val q = search.text.toString().trim().lowercase()
-        val all = model.videos.value.orEmpty()
-        val matching = all.filter { q.isEmpty() || "${it.name} ${it.folder}".lowercase().contains(q) }
-        val sorted = when (sort) {
-            1 -> matching.sortedBy { it.name.lowercase() }
-            2 -> matching.sortedByDescending { it.size }
-            3 -> matching.sortedByDescending { it.duration }
-            else -> matching.sortedByDescending { it.added }
-        }
-        action.visibility = View.GONE
-        val rows = when {
-            tab == 1 && folder == null -> sorted.groupBy { it.folder }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
-                .map { (name, items) -> Row(name, "${items.size} videos", null, name) }
-            tab == 1 -> sorted.filter { it.folder == folder }.map(::row)
-            tab == 2 && folder == null -> store.names().map { name ->
-                Row(name, "${store.tracks(name).size} videos  •  hatane ke liye andar jao", null, name)
+        val name = folder
+        val videos = current()
+        when {
+            tab == 1 && name == null -> videos.groupBy { it.folder }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                .forEach { (folderName, list) -> items += Item.Folder(folderName, list.size) }
+            tab == 2 && name == null -> {
+                store.names().forEach { items += Item.Folder(it, store.tracks(it).size) }
+                if (store.names().isEmpty()) items += note("Video ke ⋮ se playlist banao")
             }
-            tab == 2 -> {
-                val name = folder!!
-                action.visibility = View.VISIBLE
-                action.text = "Ye playlist hatao"
-                action.setOnClickListener { store.deleteList(name); folder = null; render() }
-                val byUri = matching.associateBy { it.uri.toString() }
-                store.tracks(name).mapNotNull { byUri[it] }.map(::row)
-            }
-            tab == 3 -> {
-                val history = store.history()
-                if (history.isNotEmpty()) {
-                    action.visibility = View.VISIBLE
-                    action.text = "Clear history"
-                    action.setOnClickListener { store.clearHistory(); render() }
+            else -> {
+                if (name != null) items += note("$name  •  ${videos.size} videos")
+                if (tab == 2 && name != null) items += note("Ye playlist hatao") {
+                    store.deleteList(name)
+                    folder = null
+                    render()
                 }
-                matching.filter { it.uri.toString() in history }
-                    .sortedByDescending { history[it.uri.toString()] }.map(::row)
+                val format = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
+                var month = ""
+                videos.forEach { v ->
+                    if (prefs.number("sort", 0) == 0 && tab == 0) {
+                        val next = format.format(Date(v.added * 1000))
+                        if (next != month) {
+                            month = next
+                            items += Item.Month(next)
+                        }
+                    }
+                    items += Item.Clip(v, store.position(v.uri.toString()))
+                }
+                if (videos.isEmpty()) items += note("Koi video nahi mila")
             }
-            else -> sorted.map(::row)
         }
-        adapter.submit(rows)
-        status.text = model.error.value ?: when {
-            rows.isEmpty() && tab == 3 -> "Abhi koi history nahi"
-            rows.isEmpty() && tab == 2 && folder == null -> "Video ke ⋮ se playlist banao"
-            rows.isEmpty() -> "Koi video nahi mila"
-            tab == 1 && folder == null -> "${rows.size} folders"
-            tab == 1 -> "$folder  •  ${rows.size} videos"
-            else -> "${rows.size} videos"
-        }
+        adapter.submit(items)
     }
 
-    private fun row(v: Video): Row {
-        val at = store.position(v.uri.toString())
-        val resume = if (at > 0) "  •  ${Logic.time(at)} se aage" else ""
-        return Row(v.name, "${Logic.time(v.duration)}  •  ${Logic.size(v.size)}$resume", v, null)
-    }
+    private fun open(video: Video) = play(video, current())
 
-    private fun open(row: Row) {
-        val video = row.video
-        if (video == null) {
-            folder = row.folder
-            render()
-            return
-        }
-        PlayQueue.videos = currentList()
+    private fun play(video: Video, queue: List<Video>) {
+        PlayQueue.videos = queue
         startActivity(Intent(this, PlayerActivity::class.java).setData(video.uri))
     }
-
-    private fun currentList(): List<Video> {
-        val name = folder
-        if (tab == 2 && name != null) {
-            val byUri = model.videos.value.orEmpty().associateBy { it.uri.toString() }
-            return store.tracks(name).mapNotNull { byUri[it] }
-        }
-        return sortedList()
-    }
-
-    private fun sortedList() = model.videos.value.orEmpty()
-        .filter { folder == null || it.folder == folder }
-        .let { list ->
-            when (sort) {
-                1 -> list.sortedBy { it.name.lowercase() }
-                2 -> list.sortedByDescending { it.size }
-                3 -> list.sortedByDescending { it.duration }
-                else -> list.sortedByDescending { it.added }
-            }
-        }
 }

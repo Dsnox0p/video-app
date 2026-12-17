@@ -15,14 +15,21 @@ class GameActivity : ComponentActivity() {
     private var board = IntArray(16)
     private var score = 0
     private val cells = mutableListOf<TextView>()
-    private lateinit var status: TextView
+    private var status: TextView? = null
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val content = column().apply { fitsSystemWindows = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        val content = column()
+        page.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        page.addView(bottomBar(2))
+        if (!Prefs(this).on("games")) {
+            content.addView(note("Games band hain. Me → Settings se chalu karo."))
+            themed(page)
+            return
+        }
         content.addView(title("2048"))
-        status = note("")
-        content.addView(status)
+        status = note("").also { content.addView(it) }
         val size = (resources.displayMetrics.widthPixels - dp(56)) / 4
         repeat(4) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
@@ -34,7 +41,7 @@ class GameActivity : ComponentActivity() {
             content.addView(row)
         }
         content.addView(button("Naya game") { restart() })
-        themed(content)
+        themed(page)
 
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
@@ -88,7 +95,7 @@ class GameActivity : ComponentActivity() {
             cell.background = rounded(if (board[i] == 0) CARD else blend(board[i]), 10)
         }
         val over = (0..3).all { Logic.slide(board, it).first.contentEquals(board) }
-        status.text = if (over) "Game over. Score $score" else "Score $score"
+        status?.text = if (over) "Game over. Score $score" else "Score $score"
     }
 
     private fun blend(value: Int): Int {

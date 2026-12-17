@@ -109,9 +109,12 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
 
     private fun delete(v: Video) {
         if (Build.VERSION.SDK_INT >= 30) {
-            val request = MediaStore.createDeleteRequest(activity.contentResolver, listOf(v.uri))
-            pending = { changed() }
-            consent.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            AlertDialog.Builder(activity).setTitle(v.name).setItems(arrayOf("Recycle bin mein bhejo", "Hamesha ke liye delete")) { _, i ->
+                val request = if (i == 0) MediaStore.createTrashRequest(activity.contentResolver, listOf(v.uri), true)
+                else MediaStore.createDeleteRequest(activity.contentResolver, listOf(v.uri))
+                pending = { changed() }
+                consent.launch(IntentSenderRequest.Builder(request.intentSender).build())
+            }.show()
         } else {
             AlertDialog.Builder(activity).setTitle("Delete karein?").setMessage(v.name)
                 .setPositiveButton("Delete") { _, _ -> attempt { remove(v) } }

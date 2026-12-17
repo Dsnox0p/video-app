@@ -31,13 +31,15 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
             MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME,
             MediaStore.Video.Media.BUCKET_DISPLAY_NAME, MediaStore.Video.Media.DURATION,
             MediaStore.Video.Media.SIZE, MediaStore.Video.Media.DATE_ADDED, MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.WIDTH, MediaStore.Video.Media.HEIGHT,
         )
         val found = mutableListOf<Video>()
         getApplication<Application>().contentResolver.query(m, columns, null, null, null)?.use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 found += Video(id, ContentUris.withAppendedId(m, id), c.getString(1) ?: "video",
-                    c.getString(2) ?: "Storage", c.getLong(3), c.getLong(4), c.getLong(5), c.getString(6) ?: "")
+                    c.getString(2) ?: "Storage", c.getLong(3), c.getLong(4), c.getLong(5), c.getString(6) ?: "",
+                    c.getInt(7), c.getInt(8))
             }
         }
         return found

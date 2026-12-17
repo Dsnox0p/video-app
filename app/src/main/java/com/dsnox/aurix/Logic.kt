@@ -71,4 +71,12 @@ object Logic {
         }
         return next to gained
     }
+
+    /** "720p", "1080p": the shorter side of the picture, or empty when unknown. */
+    fun resolution(width: Int, height: Int): String {
+        val side = minOf(width, height)
+        return if (side > 0) "${side}p" else ""
+    }
+
+    fun folderName(path: String): String = path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { "Storage" }
 }

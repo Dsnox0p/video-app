@@ -192,6 +192,7 @@ class MusicActivity : ComponentActivity() {
             setOnClickListener { nowPlaying() }
         }
         root.addView(mini, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(6), dp(10), dp(10)) })
+        root.addView(bottomBar(1))
         themed(root)
 
         onBackPressedDispatcher.addCallback(this, back)
@@ -241,7 +242,11 @@ class MusicActivity : ComponentActivity() {
     private fun load() {
         if (!granted()) return render()
         lifecycleScope.launch {
+            val prefs = Prefs(this@MusicActivity)
+            val hidden = prefs.hidden("audio")
+            val shortest = prefs.number("minAudio", 0) * 1000L
             tracks = withContext(Dispatchers.IO) { query() }
+                .filter { it.folder !in hidden && it.duration >= shortest }
             render()
         }
     }

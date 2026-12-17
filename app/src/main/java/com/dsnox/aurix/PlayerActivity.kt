@@ -4,21 +4,26 @@ import android.app.AlertDialog
 import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Bundle
 import android.view.GestureDetector
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -48,6 +53,8 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var view: PlayerView
     private lateinit var bar: LinearLayout
     private lateinit var store: Store
+    private lateinit var prefs: Prefs
+    private var zoom = 1f
     private var player: ExoPlayer? = null
     private var speed = 1f
     private var subtitle: Uri? = null
@@ -66,6 +73,7 @@ class PlayerActivity : ComponentActivity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         store = Store(this)
+        prefs = Prefs(this)
         state?.let {
             speed = it.getFloat("speed", 1f)
             subtitle = it.getString("subtitle")?.let(Uri::parse)
@@ -85,7 +93,10 @@ class PlayerActivity : ComponentActivity() {
         button("Audio") { chooseAudio() }
         button("Subtitle") { subtitleMenu() }
         button("Fit") { cycleResize() }
+        button("Rotate") { rotate() }
         if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) button("PiP") { pip() }
+        applyOrientation()
+        if (prefs.on("fixedRatio", false)) view.resizeMode = prefs.number("ratio", AspectRatioFrameLayout.RESIZE_MODE_FIT)
         view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { bar.visibility = it })
         setContentView(FrameLayout(this).apply {
             addView(view)
@@ -96,9 +107,43 @@ class PlayerActivity : ComponentActivity() {
             setScrubberColor(ACCENT)
         }
         addGestures()
+        if (prefs.on("clock", false)) addClock()
     }
 
-    private fun setting(key: String) = getSharedPreferences("settings", MODE_PRIVATE).getBoolean(key, true)
+    private fun addClock() {
+        val battery = getSystemService(BATTERY_SERVICE) as BatteryManager
+        val box = LinearLayout(this).apply {
+            setPadding(dp(14), dp(4), dp(14), dp(4))
+            val level = label("", 12f, Color.LTGRAY)
+            addView(TextClock(context).apply {
+                setTextColor(Color.LTGRAY)
+                textSize = 12f
+                // TextClock updates once a minute; refresh the battery figure with it.
+                addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                    level.text = "  ${battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)}%"
+                }
+            })
+            addView(level)
+        }
+        addContentView(box, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END))
+    }
+
+    private fun applyOrientation() {
+        requestedOrientation = when (prefs.number("orientation", 0)) {
+            1 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+            else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        }
+    }
+
+    private fun rotate() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        prefs.set("orientation", if (landscape) 2 else 1)
+        applyOrientation()
+        toast(if (landscape) "Portrait lock" else "Landscape lock")
+    }
+
+    private fun setting(key: String) = prefs.on(key)
 
     private fun button(text: String, click: () -> Unit) {
         val b = label(text, 13f).apply {
@@ -132,6 +177,8 @@ class PlayerActivity : ComponentActivity() {
         var seekFrom = 0L
         var seekTo = -1L
         var mode = 0 // 1 = seek, 2 = brightness or volume
+        var fast = false
+        var pinched = false
         val hint: TextView = label("", 18f).apply {
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = rounded(Color.parseColor("#CC1B1630"), 12)
@@ -147,6 +194,7 @@ class PlayerActivity : ComponentActivity() {
                 val current = window.attributes.screenBrightness
                 brightness = if (current < 0) 0.5f else current
                 seekFrom = player?.currentPosition ?: 0
+                pinched = false
                 return true
             }
 
@@ -155,13 +203,25 @@ class PlayerActivity : ComponentActivity() {
                 return true
             }
 
+            override fun onLongPress(e: MotionEvent) {
+                val p = player ?: return
+                if (!prefs.on("longPress") || !p.isPlaying || pinched) return
+                fast = true
+                val value = prefs.number("longSpeed", 200) / 100f
+                p.setPlaybackSpeed(value)
+                if (prefs.on("vibrate")) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                hint.text = "${value}x speed"
+                hint.visibility = View.VISIBLE
+            }
+
             override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (!prefs.on("doubleTap")) return true
                 if (e.x < view.width / 2f) player?.seekBack() else player?.seekForward()
                 return true
             }
 
             override fun onScroll(start: MotionEvent?, now: MotionEvent, dx: Float, dy: Float): Boolean {
-                if (start == null) return false
+                if (start == null || fast || pinched || !prefs.on("gestures")) return false
                 if (mode == 0) mode = if (abs(now.x - start.x) > abs(now.y - start.y)) 1 else 2
                 if (mode == 1) {
                     val duration = player?.duration ?: return true
@@ -182,8 +242,45 @@ class PlayerActivity : ComponentActivity() {
                 return true
             }
         })
+        var lastX = 0f
+        var lastY = 0f
+        fun place(x: Float, y: Float) {
+            val surface = view.videoSurfaceView ?: return
+            val maxX = surface.width * (zoom - 1) / 2
+            val maxY = surface.height * (zoom - 1) / 2
+            surface.scaleX = zoom
+            surface.scaleY = zoom
+            surface.translationX = x.coerceIn(-maxX, maxX)
+            surface.translationY = y.coerceIn(-maxY, maxY)
+        }
+        val pinch = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                zoom = (zoom * d.scaleFactor).coerceIn(1f, 4f)
+                val surface = view.videoSurfaceView ?: return true
+                place(surface.translationX, surface.translationY)
+                return true
+            }
+        })
         view.setOnTouchListener { _, e ->
+            if (prefs.on("zoom")) pinch.onTouchEvent(e)
+            if (e.pointerCount > 1) {
+                pinched = true
+                seekTo = -1
+                hint.visibility = View.GONE
+                val x = (e.getX(0) + e.getX(1)) / 2
+                val y = (e.getY(0) + e.getY(1)) / 2
+                val surface = view.videoSurfaceView
+                if (e.actionMasked == MotionEvent.ACTION_MOVE && surface != null && prefs.on("zoom")) {
+                    place(surface.translationX + x - lastX, surface.translationY + y - lastY)
+                }
+                lastX = x
+                lastY = y
+            }
             detector.onTouchEvent(e)
+            if (fast && (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL)) {
+                fast = false
+                player?.setPlaybackSpeed(speed)
+            }
             if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
                 if (e.actionMasked == MotionEvent.ACTION_UP && seekTo >= 0) player?.seekTo(seekTo)
                 seekTo = -1
@@ -289,6 +386,7 @@ class PlayerActivity : ComponentActivity() {
             else -> AspectRatioFrameLayout.RESIZE_MODE_FIT to "Fit"
         }
         view.resizeMode = next
+        prefs.set("ratio", next)
         toast(name)
     }
 
@@ -302,8 +400,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val p = ExoPlayer.Builder(this)
-            .setSeekBackIncrementMs(10_000)
-            .setSeekForwardIncrementMs(10_000)
+            .setSeekBackIncrementMs(prefs.number("seekSeconds", 10) * 1000L)
+            .setSeekForwardIncrementMs(prefs.number("seekSeconds", 10) * 1000L)
             .build()
         p.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -329,6 +427,7 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         })
+        p.pauseAtEndOfMediaItems = !prefs.on("continuous")
         player = p
         view.player = p
         reload(start())
