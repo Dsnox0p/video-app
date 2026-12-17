@@ -3,6 +3,8 @@ package com.dsnox.aurix
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -13,7 +15,7 @@ class AurixApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         Themes.load(this)
-        Thread { MobileAds.initialize(this) }.start()
+        Thread { MobileAds.initialize(this) { Ads.ready = true } }.start()
         watchAppOpen()
     }
 
@@ -27,7 +29,12 @@ class AurixApp : Application(), ImageLoaderFactory {
             if (visible++ > 0 || rotating) return
             val main = activity is MainActivity || activity is MusicActivity ||
                 activity is GameActivity || activity is MeActivity
-            if (main) Ads.appOpen(activity, if (leftAt == 0L) 0 else SystemClock.elapsedRealtime() - leftAt)
+            if (!main) return
+            val away = if (leftAt == 0L) 0 else SystemClock.elapsedRealtime() - leftAt
+            // Posted so that ad work never runs inside the screen's own start-up.
+            Handler(Looper.getMainLooper()).post {
+                if (!activity.isFinishing && !activity.isDestroyed) Ads.appOpen(activity, away)
+            }
         }
 
         override fun onActivityStopped(activity: Activity) {

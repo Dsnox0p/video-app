@@ -23,6 +23,9 @@ object Ads {
     private var lastShown = SystemClock.elapsedRealtime()
     var videoWatched = false
 
+    /** Set once the ads SDK has finished starting. Loading earlier can stall the screen. */
+    @Volatile var ready = false
+
     private var appOpen: AppOpenAd? = null
     private var appOpenLoaded = 0L
     private var appOpenShown = -Config.APP_OPEN_GAP_MS
@@ -32,7 +35,7 @@ object Ads {
 
     /** Called when the app comes back to one of the four main screens. */
     fun appOpen(activity: Activity, away: Long) {
-        if (Wallet(activity).adFreeLeft() > 0) return
+        if (!ready || Wallet(activity).adFreeLeft() > 0) return
         val now = SystemClock.elapsedRealtime()
         val ad = appOpen
         if (ad != null && Logic.appOpenAllowed(away, now - appOpenShown, now - appOpenLoaded,
