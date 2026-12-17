@@ -1,0 +1,20 @@
+# Security limitations
+
+## Vault
+- Each video has its own AES-256-GCM key, wrapped with a key in Android Keystore. Names are encrypted. No thumbnails.
+- PIN and fingerprint guard the screen; the Keystore key itself does not require authentication, so a rooted or
+  compromised phone could use it.
+- Forgotten PIN, uninstalling the app or clearing its data loses the vault videos permanently. No backup.
+- Deleting the original uses normal Android deletion. It is not secure erasure, and cloud backups or a gallery's
+  recycle bin may still hold copies.
+- File sizes and the number of vault files are visible to someone with access to app storage.
+
+## Coins and ads
+- There is no server. The ledger is signed on the device, which stops simple editing but not a rooted phone or a
+  modified APK. Clearing app data resets coins.
+- Ad unit IDs are Google test IDs.
+
+## Before publishing
+- Builds are debug builds signed with a test key kept in the GitHub Actions cache. If the cache is lost, a new APK
+  cannot update the installed app, and uninstalling loses the vault. A permanent release key is required.
+- A privacy policy, AdMob account and ad consent (UMP) are required and not included.
