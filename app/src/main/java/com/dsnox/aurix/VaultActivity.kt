@@ -103,7 +103,7 @@ class VaultActivity : ComponentActivity() {
 
     // ---- PIN pad ----
 
-    private fun pinScreen(hint: String, fingerprint: Boolean, footer: String? = null, done: (String) -> Unit) {
+    private fun pinScreen(hint: String, fingerprint: Boolean, footer: String? = null, done: (String) -> Unit): Unit {
         clear()
         root.addView(title("Privacy Folder"))
         root.addView(label(hint, 16f).apply { gravity = Gravity.CENTER; setPadding(0, dp(28), 0, dp(16)) })
@@ -164,7 +164,7 @@ class VaultActivity : ComponentActivity() {
         if (footer != null) root.addView(note(footer).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), 0) })
     }
 
-    private fun newPin() = pinScreen("Naya PIN banao (4 number)", false,
+    private fun newPin(): Unit = pinScreen("Naya PIN banao (4 number)", false,
         "PIN bhool gaye to vault ki files wapas nahi milengi. App uninstall karne ya data clear karne se bhi " +
             "vault ki files hamesha ke liye chali jaati hain.") { first ->
         pinScreen("PIN dobara daalo", false) { second ->
@@ -178,7 +178,7 @@ class VaultActivity : ComponentActivity() {
         }
     }
 
-    private fun lockScreen() = pinScreen("Enter the PIN", true) { pin ->
+    private fun lockScreen(): Unit = pinScreen("Enter the PIN", true) { pin ->
         when {
             vault.waitSeconds() > 0 -> {
                 message("${vault.waitSeconds()} second ruko")
