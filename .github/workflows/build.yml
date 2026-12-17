@@ -16,12 +16,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      # Reuse one test signing key so a new APK can install over the previous one.
+      # One test signing key for all builds, so a new APK installs over the previous one.
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: ~/aurix-signing
+          key: aurix-signing-v2
+      - name: Create signing key if there is none
+        run: |
+          mkdir -p ~/aurix-signing
+          test -f ~/aurix-signing/test.keystore || keytool -genkeypair -keystore ~/aurix-signing/test.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          echo "AURIX_KEYSTORE=$HOME/aurix-signing/test.keystore" >> "$GITHUB_ENV"
       - run: gradle testDebugUnitTest assembleDebug --no-daemon
+      - name: Show signing certificate
+        run: keytool -list -keystore "$AURIX_KEYSTORE" -storepass android
       - run: cp app/build/outputs/apk/debug/app-debug.apk aurix-player.apk
       - run: gh release create "build-${{ github.run_number }}" aurix-player.apk --target "${{ github.sha }}" --title "Aurix Player ${{ github.run_number }}" --notes "Test build"
         env:
