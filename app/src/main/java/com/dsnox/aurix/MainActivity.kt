@@ -310,6 +310,9 @@ class MainActivity : ComponentActivity() {
         startActivity(Intent.createChooser(send, "Share videos"))
     }
 
+    /** Used by the screenshot test only: opens the delete box. */
+    internal fun deleteBoxForTest(videos: List<Video>) = files.deleteMany(videos)
+
     /** Used by the screenshot test only: opens the picking mode with every video ticked. */
     internal fun selectAllForTest() {
         selecting = true

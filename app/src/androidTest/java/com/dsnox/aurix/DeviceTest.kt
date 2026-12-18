@@ -213,7 +213,7 @@ class DeviceTest {
             Thread.sleep(2500)
             scenario.onActivity { activity ->
                 val videos = (0 until 3).map { i -> Video(i.toLong(), seeded[i], "sample-$i.mp4", "Camera", 5000, 1000, 0, "") }
-                FileActions(activity) {}.deleteMany(videos)
+                activity.deleteBoxForTest(videos)
             }
             Thread.sleep(1200)
             logScreen("g-delete")
