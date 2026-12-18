@@ -79,7 +79,7 @@ class CoinsActivity : ComponentActivity() {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
             })
-            addView(context.label("Your coins", 14f, Color.parseColor("#6B4A10")))
+            addView(context.label("Your coins", 14f, Color.parseColor("#6B4A10")).apply { gravity = Gravity.CENTER })
             timer = context.label("", 13f, Color.parseColor("#7A5B1E")).apply {
                 setPadding(dp(14), dp(6), dp(14), dp(6))
                 background = rounded(Color.parseColor("#33FFFFFF"), 14)
