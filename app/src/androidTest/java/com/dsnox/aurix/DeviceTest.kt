@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import android.net.Uri
 import java.io.ByteArrayOutputStream
 
 /** Runs on an emulator: real Android Keystore, MediaStore and screens. */
@@ -91,6 +92,29 @@ class DeviceTest {
         }
     }
 
+    private fun log(name: String, picture: android.graphics.Bitmap, width: Int) {
+        val small = android.graphics.Bitmap.createScaledBitmap(picture, width, picture.height * width / picture.width, true)
+        val bytes = ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 62, it) }
+        val text = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+        val parts = text.chunked(3000)
+        parts.forEachIndexed { i, part -> android.util.Log.i("NOVASHOT", "$name ${i + 1}/${parts.size} $part") }
+    }
+
+    /** Not a check: draws every theme wallpaper side by side so the designs can be reviewed. */
+    @Test(timeout = 120_000) fun savesThemeSheet() {
+        val themes = Themes.all
+        val cols = 5
+        val cw = 150; val ch = 260
+        val sheet = android.graphics.Bitmap.createBitmap(cols * cw, ((themes.size + cols - 1) / cols) * ch, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(sheet)
+        themes.forEachIndexed { i, theme ->
+            val art = WallpaperArt(theme)
+            art.setBounds((i % cols) * cw + 3, (i / cols) * ch + 3, (i % cols + 1) * cw - 3, (i / cols + 1) * ch - 3)
+            art.draw(canvas)
+        }
+        log("9-themes-all", sheet, 900)
+    }
+
     /** Not a check: saves pictures of the main screens so the design can be reviewed. */
     @Test(timeout = 240_000) fun savesScreenshots() {
         val store = Store(context)
@@ -107,8 +131,8 @@ class DeviceTest {
                 Intent(context, PlayerActivity::class.java).setData(uri)).use { Thread.sleep(2500) }
             uri
         }
-        fun shot(name: String, screen: Class<out Activity>, page: String? = null, tab: String? = null) {
-            val intent = Intent(context, screen).apply { if (page != null) putExtra("page", page) }
+        fun shot(name: String, screen: Class<out Activity>, page: String? = null, tab: String? = null, uri: Uri? = null) {
+            val intent = Intent(context, screen).apply { if (page != null) putExtra("page", page); if (uri != null) data = uri }
             ActivityScenario.launch<Activity>(intent).use { scenario ->
                 Thread.sleep(2500)
                 if (tab != null) {
@@ -135,6 +159,8 @@ class DeviceTest {
         shot("6-settings", SettingsActivity::class.java)
         shot("7-about", SettingsActivity::class.java, page = "about")
         shot("8-history", HistoryActivity::class.java)
+        shot("a-coins", CoinsActivity::class.java)
+        shot("b-player", PlayerActivity::class.java, uri = seeded[0])
         seeded.forEach { context.contentResolver.delete(it, null, null) }
         store.clearHistory()
     }
