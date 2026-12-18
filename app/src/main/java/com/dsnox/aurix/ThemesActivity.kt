@@ -20,8 +20,7 @@ class ThemesActivity : ComponentActivity() {
         build()
     }
 
-    private fun art(theme: AppTheme) =
-        WallpaperArt(theme.bg, if (theme.bg == theme.bg2) theme.card else theme.bg2, theme.id.hashCode())
+    private fun art(theme: AppTheme) = WallpaperArt(theme)
 
     private fun rounded(view: View, radius: Int) = view.apply {
         outlineProvider = object : ViewOutlineProvider() {

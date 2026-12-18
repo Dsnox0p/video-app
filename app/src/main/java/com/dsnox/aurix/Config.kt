@@ -11,4 +11,11 @@ object Config {
 
     const val APP_OPEN_GAP_MS = 30 * 60_000L
     const val APP_OPEN_MIN_AWAY_MS = 30_000L
+
+    /** Fill these in to switch the buttons on About Us on. An empty link shows "not set yet". */
+    const val TELEGRAM_URL = ""
+    const val YOUTUBE_URL = ""
+    const val INSTAGRAM_URL = ""
+    const val DONATE_URL = ""
+    const val WEBSITE_URL = ""
 }

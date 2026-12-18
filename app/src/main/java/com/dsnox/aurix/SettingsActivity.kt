@@ -160,6 +160,20 @@ class SettingsActivity : ComponentActivity() {
         fun card(icon: Int, text: String, click: () -> Unit) = content.addView(
             row(icon, text, null, null, click).apply { background = rounded(CARD, 10) },
             LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(5), 0, dp(5)) })
+        fun link(icon: Int, text: String, url: String) = card(icon, text) {
+            if (url.isEmpty()) message("This link is not set yet")
+            else runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        }
+        card(R.drawable.ic_refer, "Invite friends, get free VIP") {
+            AlertDialog.Builder(this).setTitle("Invite friends")
+                .setMessage("1 friend = 1 day VIP (ad-free), up to 365 days. This needs our server, which is not connected yet. It is coming soon.")
+                .setPositiveButton("OK", null).show()
+        }
+        link(R.drawable.ic_telegram, "Join our Telegram", Config.TELEGRAM_URL)
+        link(R.drawable.ic_youtube, "YouTube channel", Config.YOUTUBE_URL)
+        link(R.drawable.ic_instagram, "Follow us on Instagram", Config.INSTAGRAM_URL)
+        link(R.drawable.ic_donate, "Donate", Config.DONATE_URL)
+        link(R.drawable.ic_web, "Official website", Config.WEBSITE_URL)
         card(R.drawable.ic_update, "Check for update") {
             runCatching {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Dsnox0p/video-app/releases")))

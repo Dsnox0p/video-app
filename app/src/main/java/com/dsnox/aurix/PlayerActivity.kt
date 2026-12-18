@@ -67,7 +67,21 @@ object PlayQueue {
 
 class PlayerActivity : ComponentActivity() {
     private lateinit var view: PlayerView
-    private lateinit var bar: LinearLayout
+    private lateinit var controls: FrameLayout
+    private lateinit var seek: SeekBar
+    private lateinit var position: TextView
+    private lateinit var length: TextView
+    private lateinit var playPause: ImageView
+    private lateinit var titleView: TextView
+    private var scrubbing = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val autoHide = Runnable { if (!scrubbing && player?.isPlaying == true) hideControls() }
+    private val ticker = object : Runnable {
+        override fun run() {
+            refreshControls()
+            handler.postDelayed(this, 500)
+        }
+    }
     private lateinit var store: Store
     private lateinit var prefs: Prefs
     private var zoom = 1f
@@ -75,12 +89,11 @@ class PlayerActivity : ComponentActivity() {
     private var speed = 1f
     private var subtitle: Uri? = null
     private var subtitleOffset = 0L
-    private lateinit var barHolder: HorizontalScrollView
     private lateinit var lockIcon: ImageView
     private lateinit var night: View
     private var locked = false
     private var mirror = false
-    private var loop = false
+    private var loopMode = 2 // 0 shuffle, 1 repeat one, 2 play in order, 3 stop after this one
     private var sleepJob: Runnable? = null
 
     private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -102,41 +115,15 @@ class PlayerActivity : ComponentActivity() {
             subtitle = it.getString("subtitle")?.let(Uri::parse)
             subtitleOffset = it.getLong("offset")
         }
-        view = PlayerView(this).apply {
-            setShowSubtitleButton(true)
-            setShowNextButton(true)
-            setShowPreviousButton(true)
-        }
-        bar = LinearLayout(this).apply {
-            gravity = Gravity.END
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-        }
-        button("Lock") { lock() }
-        button("Background") { background() }
-        button("Speed") { chooseSpeed() }
-        button("Audio") { chooseAudio() }
-        button("Subtitle") { subtitleMenu() }
-        button("Fit") { cycleResize() }
-        button("Rotate") { rotate() }
-        button("Shot") { screenshot() }
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) button("Popup") { pip() }
-        button("More") { moreSheet() }
-        barHolder = HorizontalScrollView(this).apply {
-            isFillViewport = true
-            isHorizontalScrollBarEnabled = false
-            addView(bar)
-        }
+        view = PlayerView(this).apply { useController = false }
         applyOrientation()
         if (prefs.on("fixedRatio", false)) view.resizeMode = prefs.number("ratio", AspectRatioFrameLayout.RESIZE_MODE_FIT)
-        view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { barHolder.visibility = if (locked) View.GONE else it })
+        controls = buildControls()
         setContentView(FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
             addView(view)
-            addView(barHolder, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            addView(controls)
         })
-        view.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)?.apply {
-            setPlayedColor(ACCENT)
-            setScrubberColor(ACCENT)
-        }
         addGestures()
         night = View(this).apply {
             setBackgroundColor(Color.argb(95, 255, 120, 0))
@@ -191,13 +178,135 @@ class PlayerActivity : ComponentActivity() {
 
     private fun setting(key: String) = prefs.on(key)
 
-    private fun button(text: String, click: () -> Unit) {
-        val b = label(text, 13f).apply {
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = rounded(Color.parseColor("#99000000"), 18)
-            setOnClickListener { click() }
+    // ---- controls: icons only, laid out like a typical full-screen player ----
+
+    private fun icon(res: Int, description: String, size: Int = 48, click: () -> Unit) = ImageView(this).apply {
+        setImageResource(res)
+        scaleType = ImageView.ScaleType.CENTER
+        contentDescription = description
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+        setOnClickListener {
+            click()
+            keepControls()
         }
-        bar.addView(b, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) })
+    }
+
+    private fun roundIcon(res: Int, description: String, click: () -> Unit) = icon(res, description, 44, click).apply {
+        background = rounded(Color.parseColor("#66000000"), 22)
+    }
+
+    private fun buildControls(): FrameLayout {
+        val top = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xCC000000.toInt(), 0))
+            setPadding(dp(4), dp(10), dp(4), dp(22))
+            addView(icon(R.drawable.ic_back, "Back") { finish() })
+            titleView = label("", 16f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+            addView(titleView, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(icon(R.drawable.ic_cc, "Subtitles") { subtitleMenu() })
+            addView(icon(R.drawable.ic_audio, "Play as audio") { background() })
+            addView(icon(R.drawable.ic_list, "Playlist") { queue() })
+            addView(icon(R.drawable.ic_more, "More") { moreSheet() })
+        }
+        seek = SeekBar(this).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+            thumbTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
+                    if (fromUser) position.text = Logic.time(value.toLong())
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) { scrubbing = true }
+                override fun onStopTrackingTouch(bar: SeekBar) {
+                    scrubbing = false
+                    player?.seekTo(bar.progress.toLong())
+                    keepControls()
+                }
+            })
+        }
+        position = label("00:00", 12f)
+        length = label("00:00", 12f)
+        playPause = icon(R.drawable.ic_play, "Play or pause", 56) {
+            player?.let { if (it.isPlaying) it.pause() else it.play() }
+        }
+        val row = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(playPause)
+            addView(icon(R.drawable.ic_prev, "Previous") { player?.seekToPreviousMediaItem() })
+            addView(icon(R.drawable.ic_next, "Next") { player?.seekToNextMediaItem() })
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(icon(R.drawable.ic_speed, "Speed") { chooseSpeed() })
+            addView(icon(R.drawable.ic_aspect, "Screen size") { cycleResize() })
+            addView(icon(R.drawable.ic_rotate, "Rotate") { rotate() })
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
+                addView(icon(R.drawable.ic_popup, "Popup window") { pip() })
+            }
+        }
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xCC000000.toInt(), 0))
+            setPadding(dp(12), dp(24), dp(12), dp(8))
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(position)
+                addView(seek, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(length)
+            })
+            addView(row)
+        }
+        return FrameLayout(this).apply {
+            addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+            addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            addView(roundIcon(R.drawable.ic_lock, "Lock") { lock() },
+                FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER_VERTICAL or Gravity.START).apply { marginStart = dp(20) })
+            addView(roundIcon(R.drawable.ic_shot, "Screenshot") { screenshot() },
+                FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER_VERTICAL or Gravity.END).apply { marginEnd = dp(20) })
+        }
+    }
+
+    private val controlsVisible get() = controls.visibility == View.VISIBLE
+
+    private fun showControls() {
+        if (locked) return
+        controls.visibility = View.VISIBLE
+        keepControls()
+    }
+
+    private fun hideControls() {
+        controls.visibility = View.GONE
+    }
+
+    private fun keepControls() {
+        handler.removeCallbacks(autoHide)
+        handler.postDelayed(autoHide, 4000)
+    }
+
+    private fun currentName(): String {
+        val id = player?.currentMediaItem?.mediaId ?: intent.dataString ?: return ""
+        PlayQueue.videos.firstOrNull { it.uri.toString() == id }?.let { return it.name }
+        return contentResolver.query(Uri.parse(id), arrayOf(MediaStore.Video.Media.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: ""
+    }
+
+    private fun refreshControls() {
+        val p = player ?: return
+        val duration = p.duration.coerceAtLeast(0)
+        if (!scrubbing) {
+            seek.max = duration.toInt().coerceAtLeast(1)
+            seek.progress = p.currentPosition.toInt()
+            position.text = Logic.time(p.currentPosition)
+        }
+        length.text = Logic.time(duration)
+        playPause.setImageResource(if (p.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+        val name = currentName()
+        if (titleView.text != name) titleView.text = name
+    }
+
+    private fun queue() {
+        val p = player ?: return
+        val videos = PlayQueue.videos
+        if (videos.size < 2) return toast("Is list mein sirf ek video hai")
+        AlertDialog.Builder(this).setTitle("Playlist")
+            .setItems(videos.map { it.name }.toTypedArray()) { _, i -> p.seekTo(i, 0) }.show()
     }
 
     override fun onWindowFocusChanged(focus: Boolean) {
@@ -245,7 +354,7 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (view.isControllerFullyVisible) view.hideController() else view.showController()
+                if (controlsVisible) hideControls() else showControls()
                 return true
             }
 
@@ -444,9 +553,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun lock() {
         locked = true
-        view.hideController()
-        view.useController = false
-        barHolder.visibility = View.GONE
+        hideControls()
         showLockIcon()
         toast("Screen lock ho gayi")
     }
@@ -462,8 +569,7 @@ class PlayerActivity : ComponentActivity() {
     private fun unlock() {
         locked = false
         lockIcon.visibility = View.GONE
-        view.useController = true
-        view.showController()
+        showControls()
     }
 
     // ---- screenshot ----
@@ -486,28 +592,70 @@ class PlayerActivity : ComponentActivity() {
         }, Handler(Looper.getMainLooper()))
     }
 
-    // ---- "More" sheet: play settings ----
+    // ---- "More" panel: play settings ----
+
+    private fun applyLoop(p: ExoPlayer) {
+        p.shuffleModeEnabled = loopMode == 0
+        p.repeatMode = when (loopMode) {
+            0 -> Player.REPEAT_MODE_ALL
+            1 -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+        p.pauseAtEndOfMediaItems = loopMode == 3 || (loopMode == 2 && !prefs.on("continuous"))
+    }
+
+    private fun section(box: LinearLayout, text: String) {
+        box.addView(View(this).apply { setBackgroundColor(Color.parseColor("#33FFFFFF")) },
+            LinearLayout.LayoutParams(-1, 1).apply { setMargins(0, dp(10), 0, dp(10)) })
+        box.addView(label(text, 14f, MUTED).apply { setPadding(dp(4), 0, 0, dp(6)) })
+    }
 
     private fun moreSheet() {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val radius = dp(20).toFloat()
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#F01C1C1F"))
-                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                setColor(Color.parseColor("#F21C1C1F"))
+                cornerRadii = if (landscape) floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
+                else floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
             }
-            setPadding(dp(12), dp(16), dp(12), dp(20))
+            setPadding(dp(16), dp(16), dp(16), dp(20))
         }
+        // Loop: four modes in one pill
+        box.addView(label("Loop", 14f, MUTED).apply { setPadding(dp(4), 0, 0, dp(6)) })
+        val modes = listOf(R.drawable.ic_shuffle to "Shuffle", R.drawable.ic_repeat1 to "Repeat one",
+            R.drawable.ic_order to "Play in order", R.drawable.ic_noloop to "Stop after this one")
+        box.addView(LinearLayout(this).apply {
+            background = rounded(Color.parseColor("#33FFFFFF"), 24)
+            modes.forEachIndexed { i, (res, name) ->
+                addView(ImageView(context).apply {
+                    setImageResource(res)
+                    scaleType = ImageView.ScaleType.CENTER
+                    contentDescription = name
+                    if (i == loopMode) background = rounded(ACCENT, 24)
+                    imageTintList = android.content.res.ColorStateList.valueOf(if (i == loopMode) Color.BLACK else Color.WHITE)
+                    setOnClickListener {
+                        loopMode = i
+                        player?.let { applyLoop(it) }
+                        dialog.dismiss()
+                        toast(name)
+                    }
+                }, LinearLayout.LayoutParams(0, dp(48), 1f))
+            }
+        })
+        section(box, "Brightness")
         val current = window.attributes.screenBrightness.let { if (it < 0) 0.5f else it }
         box.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(8), dp(10))
-            addView(label("Brightness", 14f, MUTED))
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_sun); alpha = 0.6f }, LinearLayout.LayoutParams(dp(18), dp(18)))
             addView(SeekBar(context).apply {
                 max = 100
                 progress = (current * 100).toInt()
+                progressTintList = android.content.res.ColorStateList.valueOf(ACCENT)
+                thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                         if (fromUser) window.attributes = window.attributes.apply {
@@ -517,49 +665,66 @@ class PlayerActivity : ComponentActivity() {
                     override fun onStartTrackingTouch(bar: SeekBar) {}
                     override fun onStopTrackingTouch(bar: SeekBar) {}
                 })
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) })
+            }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(10), 0, dp(10), 0) })
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_sun) }, LinearLayout.LayoutParams(dp(26), dp(26)))
         })
         val id = player?.currentMediaItem?.mediaId ?: intent.dataString ?: ""
-        val tiles = listOf(
-            Triple("Loop", R.drawable.ic_loop, loop) to { loop = !loop; player?.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF; toast(if (loop) "Loop on" else "Loop off") },
+        fun grid(title: String, tiles: List<Pair<Triple<String, Int, Boolean>, () -> Unit>>) {
+            section(box, title)
+            tiles.chunked(4).forEach { group ->
+                box.addView(LinearLayout(this).apply {
+                    group.forEach { (tile, run) ->
+                        val (name, icon, on) = tile
+                        addView(LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            setPadding(0, dp(8), 0, dp(8))
+                            addView(ImageView(context).apply {
+                                setImageResource(icon)
+                                scaleType = ImageView.ScaleType.CENTER
+                                background = GradientDrawable().apply {
+                                    shape = GradientDrawable.OVAL
+                                    setColor(Color.TRANSPARENT)
+                                    setStroke(dp(1), if (on) ACCENT else Color.parseColor("#66FFFFFF"))
+                                }
+                                imageTintList = android.content.res.ColorStateList.valueOf(if (on) ACCENT else Color.WHITE)
+                            }, LinearLayout.LayoutParams(dp(52), dp(52)))
+                            addView(context.label(name, 12f, if (on) ACCENT else Color.LTGRAY).apply {
+                                gravity = Gravity.CENTER
+                                maxLines = 2
+                                setPadding(dp(2), dp(6), dp(2), 0)
+                            })
+                            setOnClickListener { dialog.dismiss(); run() }
+                        }, LinearLayout.LayoutParams(0, -2, 1f))
+                    }
+                    repeat(4 - group.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
+                })
+            }
+        }
+        grid("Play settings", listOf(
             Triple("Night mode", R.drawable.ic_moon, night.visibility == View.VISIBLE) to { night.visibility = if (night.visibility == View.VISIBLE) View.GONE else View.VISIBLE },
             Triple("Mirror", R.drawable.ic_mirror, mirror) to { mirror = !mirror; view.videoSurfaceView?.let { it.scaleX = if (mirror) -zoom else zoom } },
             Triple("Timer", R.drawable.ic_timer, sleepJob != null) to { sleepTimer() },
-            Triple("Favorite", R.drawable.ic_star, store.isFavorite(id)) to { toast(if (store.toggleFavorite(id)) "Favorite mein add" else "Favorite se hataya") },
+            Triple("Favorite", R.drawable.ic_star, store.isFavorite(id)) to { toast(if (store.toggleFavorite(id)) "Added to favorites" else "Removed from favorites") },
             Triple("Bookmark", R.drawable.ic_bookmark, store.bookmarks(id).isNotEmpty()) to { bookmarks() },
             Triple("Audio track", R.drawable.ic_audio, false) to { chooseAudio() },
             Triple("Equalizer", R.drawable.ic_eq, false) to { equalizer() },
             Triple("Share", R.drawable.ic_share, false) to { shareVideo() },
+        ))
+        grid("More", listOf(
+            Triple("Tutorials", R.drawable.ic_help, false) to { tutorial() },
             Triple("File info", R.drawable.ic_info, false) to { fileInfo() },
-            Triple("Tutorial", R.drawable.ic_help, false) to { tutorial() },
-        )
-        tiles.chunked(4).forEach { group ->
-            box.addView(LinearLayout(this).apply {
-                group.forEach { (tile, run) ->
-                    val (name, icon, on) = tile
-                    addView(LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        gravity = Gravity.CENTER
-                        setPadding(0, dp(12), 0, dp(12))
-                        addView(ImageView(context).apply {
-                            setImageResource(icon)
-                            imageTintList = android.content.res.ColorStateList.valueOf(if (on) ACCENT else Color.WHITE)
-                        }, LinearLayout.LayoutParams(dp(28), dp(28)))
-                        addView(context.label(name, 12f, if (on) ACCENT else Color.LTGRAY).apply {
-                            gravity = Gravity.CENTER
-                            setPadding(0, dp(6), 0, 0)
-                        })
-                        setOnClickListener { dialog.dismiss(); run() }
-                    }, LinearLayout.LayoutParams(0, -2, 1f))
-                }
-                repeat(4 - group.size) { addView(View(context), LinearLayout.LayoutParams(0, 1, 1f)) }
-            })
-        }
+        ))
         dialog.setContentView(ScrollView(this).apply { addView(box) })
         dialog.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setGravity(Gravity.BOTTOM)
-            setLayout(-1, -2)
+            if (landscape) {
+                setGravity(Gravity.END)
+                setLayout(resources.displayMetrics.widthPixels * 55 / 100, -1)
+            } else {
+                setGravity(Gravity.BOTTOM)
+                setLayout(-1, -2)
+            }
         }
         dialog.show()
     }
@@ -659,7 +824,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun pip() {
-        view.hideController()
+        hideControls()
         enterPictureInPictureMode(PictureInPictureParams.Builder().build())
     }
 
@@ -695,12 +860,13 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         })
-        p.pauseAtEndOfMediaItems = !prefs.on("continuous")
-        p.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+        applyLoop(p)
         player = p
         view.player = p
         reload(start())
         Ads.videoWatched = true
+        handler.post(ticker)
+        showControls()
     }
 
     private fun start() = if (setting("resume")) store.position(intent.dataString ?: "") else 0L
@@ -757,6 +923,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        handler.removeCallbacks(ticker)
+        handler.removeCallbacks(autoHide)
         sleepJob?.let { view.removeCallbacks(it) }
         sleepJob = null
         savePosition()
@@ -773,7 +941,6 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(inPip, config)
-        view.useController = !inPip
-        if (inPip) barHolder.visibility = View.GONE
+        if (inPip) hideControls() else showControls()
     }
 }
