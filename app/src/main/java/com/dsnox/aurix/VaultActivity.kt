@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.app.RecoverableSecurityException
 import android.content.ContentUris
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -43,6 +44,11 @@ class VaultActivity : ComponentActivity() {
     private lateinit var frame: FrameLayout
     private lateinit var root: LinearLayout
     private var fab: View? = null
+    private var bar: View? = null
+    private var selecting = false
+    private val chosen = linkedSetOf<String>()
+    private val thumbs = HashMap<String, android.graphics.Bitmap>()
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var unlocked = false
     private var busy = false
     private var leaving = false
@@ -83,6 +89,14 @@ class VaultActivity : ComponentActivity() {
             addView(ScrollView(context).apply { addView(root) }, FrameLayout.LayoutParams(-1, -1))
         }
         themed(frame)
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (selecting) leaveSelect() else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
         if (vault.hasPin) lockScreen() else newPin()
     }
 
@@ -100,9 +114,17 @@ class VaultActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        worker.shutdownNow()
+        thumbs.clear()
+    }
+
     private fun clear() {
         fab?.let { frame.removeView(it) }
+        bar?.let { frame.removeView(it) }
         fab = null
+        bar = null
         root.removeAllViews()
     }
 
@@ -237,39 +259,140 @@ class VaultActivity : ComponentActivity() {
         }
     }
 
+    private fun shown() = vault.items().filter { music == it.mime.startsWith("audio") }
+
+    private fun startSelect(item: VaultItem?) {
+        selecting = true
+        chosen.clear()
+        item?.let { chosen += it.id }
+        list()
+    }
+
+    private fun leaveSelect() {
+        selecting = false
+        chosen.clear()
+        list()
+    }
+
+    private fun toggleAll() {
+        val all = shown()
+        val everything = all.isNotEmpty() && chosen.size == all.size
+        chosen.clear()
+        if (!everything) chosen += all.map { it.id }
+        list()
+    }
+
+    /** Used by the screenshot test only. */
+    internal fun selectAllForTest() {
+        selecting = true
+        chosen.clear()
+        chosen += shown().map { it.id }
+        list()
+    }
+
+    private fun loadThumb(item: VaultItem, image: ImageView, placeholder: View) {
+        thumbs[item.id]?.let {
+            image.setImageBitmap(it)
+            placeholder.visibility = View.GONE
+            return
+        }
+        if (music) return
+        runCatching {
+            worker.execute {
+                var bytes = vault.thumb(item)
+                if (bytes == null) {
+                    val updated = runCatching { vault.backfill(item) }.getOrDefault(item)
+                    bytes = vault.thumb(updated)
+                }
+                val bitmap = bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                if (bitmap != null) runOnUiThread {
+                    if (!isDestroyed) {
+                        thumbs[item.id] = bitmap
+                        image.setImageBitmap(bitmap)
+                        placeholder.visibility = View.GONE
+                    }
+                }
+            }
+        }
+    }
+
+    private fun item(item: VaultItem) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(8), 0, dp(8))
+        if (selecting) addView(context.checkBox(item.id in chosen, 26).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(12)
+        })
+        val image = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        val placeholder = ImageView(context).apply {
+            setImageResource(if (music) R.drawable.ic_nav_music else R.drawable.ic_vault)
+        }
+        addView(FrameLayout(context).apply {
+            background = rounded(Color.parseColor("#29292D"), 10)
+            clipToOutline = true
+            addView(placeholder, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
+            addView(image, FrameLayout.LayoutParams(-1, -1))
+            if (!music && item.duration > 0) addView(context.label("\u25B6 ${Logic.time(item.duration)}", 11f).apply {
+                setPadding(dp(5), dp(1), dp(5), dp(1))
+                background = rounded(Color.parseColor("#B3000000"), 5)
+            }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(5), dp(7)) })
+        }, LinearLayout.LayoutParams(dp(148), dp(88)))
+        loadThumb(item, image, placeholder)
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, dp(4), 0)
+            addView(context.label(item.name, 15f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+            val line = listOfNotNull(if (item.height > 0) "${item.height}p" else null, Logic.size(item.size))
+            addView(context.label(line.joinToString("  |  "), 12f, MUTED))
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        if (!selecting) addView(context.label("\u22EE", 22f, MUTED).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Options"
+            setOnClickListener { sheet(item) }
+        }, LinearLayout.LayoutParams(dp(36), dp(88)))
+        setOnClickListener {
+            if (selecting) {
+                if (!chosen.add(item.id)) chosen.remove(item.id)
+                list()
+            } else play(item)
+        }
+        setOnLongClickListener {
+            if (selecting) {
+                if (!chosen.add(item.id)) chosen.remove(item.id)
+                list()
+            } else startSelect(item)
+            true
+        }
+    }
+
     private fun list() {
         clear()
-        root.addView(LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(title("Privacy Folder"), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(iconButton(R.drawable.ic_settings, "PIN badlo") { newPin() })
-        })
-        root.addView(tabs())
-        val items = vault.items().filter { music == it.mime.startsWith("audio") }
-        items.forEach { item ->
+        val items = shown()
+        chosen.retainAll(items.map { it.id }.toSet())
+        if (selecting) {
             root.addView(LinearLayout(this).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(8), 0, dp(8))
-                addView(FrameLayout(context).apply {
-                    background = rounded(Color.parseColor("#29292D"), 10)
-                    addView(ImageView(context).apply {
-                        setImageResource(if (music) R.drawable.ic_nav_music else R.drawable.ic_vault)
-                    }, FrameLayout.LayoutParams(dp(36), dp(36), Gravity.CENTER))
-                }, LinearLayout.LayoutParams(dp(148), dp(88)))
-                addView(LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(12), 0, dp(4), 0)
-                    addView(context.label(item.name, 15f).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
-                    addView(context.label(Logic.size(item.size), 12f, MUTED))
-                }, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(context.label("⋮", 22f, MUTED).apply {
+                setPadding(0, dp(4), dp(8), dp(10))
+                addView(iconButton(R.drawable.ic_close, "Cancel") { leaveSelect() })
+                addView(label("${chosen.size}/${items.size}", 20f).apply {
+                    typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
-                    contentDescription = "Options"
-                    setOnClickListener { sheet(item) }
-                }, LinearLayout.LayoutParams(dp(36), dp(88)))
-                setOnClickListener { play(item) }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(FrameLayout(context).apply {
+                    contentDescription = "Select all"
+                    addView(context.checkBox(items.isNotEmpty() && chosen.size == items.size, 28))
+                    setOnClickListener { toggleAll() }
+                }, LinearLayout.LayoutParams(dp(28), dp(28)))
+            })
+        } else {
+            root.addView(LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(title("Privacy Folder"), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(iconButton(R.drawable.ic_check, "Select") { startSelect(null) })
+                addView(iconButton(R.drawable.ic_settings, "Change PIN") { newPin() })
             })
         }
+        root.addView(tabs())
+        items.forEach { root.addView(item(it)) }
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -282,9 +405,28 @@ class VaultActivity : ComponentActivity() {
                     colors = intArrayOf(Color.parseColor("#8A8A90"), Color.parseColor("#3A3A40"))
                 }
             }, LinearLayout.LayoutParams(dp(110), dp(110)))
-            addView(context.label(if (items.isEmpty()) "Yahan abhi kuch nahi. + dabao" else "No more ${if (music) "music" else "video"}",
+            addView(context.label(if (items.isEmpty()) "Nothing here yet. Tap +" else "No more ${if (music) "music" else "video"}",
                 14f, MUTED).apply { setPadding(0, dp(16), 0, 0) })
         })
+        if (selecting) {
+            val picked = items.filter { it.id in chosen }
+            fun action(icon: Int, text: String, run: () -> Unit) = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(0, dp(10), 0, dp(10))
+                addView(ImageView(context).apply { setImageResource(icon) }, LinearLayout.LayoutParams(dp(26), dp(26)))
+                addView(context.label(text, 12f).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, 0) })
+                setOnClickListener { if (picked.isEmpty()) message("Select something first") else run() }
+            }
+            val actions = LinearLayout(this).apply {
+                setBackgroundColor(CARD)
+                addView(action(R.drawable.ic_moveout, "Move out") { restoreChosen(picked) }, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(action(R.drawable.ic_trash, "Delete") { deleteChosen(picked) }, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            frame.addView(actions, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+            bar = actions
+            return
+        }
         val button = ImageView(this).apply {
             setImageResource(R.drawable.ic_plus)
             scaleType = ImageView.ScaleType.CENTER
@@ -296,6 +438,26 @@ class VaultActivity : ComponentActivity() {
         frame.addView(button, FrameLayout.LayoutParams(dp(60), dp(60), Gravity.BOTTOM or Gravity.END)
             .apply { setMargins(0, 0, dp(22), dp(26)) })
         fab = button
+    }
+
+    private fun deleteChosen(items: List<VaultItem>) {
+        AlertDialog.Builder(this).setTitle("Delete ${items.size} ${if (items.size == 1) "file" else "files"}?")
+            .setMessage("They are deleted for good and cannot be restored.")
+            .setPositiveButton("Delete") { _, _ ->
+                items.forEach { vault.remove(it.id) }
+                leaveSelect()
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun restoreChosen(items: List<VaultItem>) {
+        selecting = false
+        chosen.clear()
+        work("Restoring", { progress ->
+            items.forEachIndexed { i, it ->
+                vault.restoreOriginal(it) { p -> progress((i * 100 + p) / items.size) }
+            }
+        }) { message("Restored ${items.size} ${if (items.size == 1) "file" else "files"}") }
     }
 
     private fun play(item: VaultItem) {

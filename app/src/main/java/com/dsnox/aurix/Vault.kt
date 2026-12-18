@@ -2,6 +2,9 @@ package com.dsnox.aurix
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaDataSource
+import android.media.MediaMetadataRetriever
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -11,6 +14,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -30,7 +35,11 @@ import javax.crypto.spec.SecretKeySpec
 class VaultItem(
     val id: String, val name: String, val folder: String, val mime: String,
     val size: Long, val hash: String, val key: SecretKey,
+    val duration: Long = 0, val height: Int = 0,
 )
+
+/** A picture of one frame plus the video's length and height; all optional. */
+internal class Probe(val jpeg: ByteArray?, val duration: Long, val height: Int)
 
 /** Encrypted videos in app-private storage. Names and per-file keys are sealed with a Keystore key. */
 class Vault(private val context: Context) {
@@ -85,6 +94,7 @@ class Vault(private val context: Context) {
     private fun writeMeta(item: VaultItem) {
         val json = JSONObject().put("name", item.name).put("folder", item.folder).put("mime", item.mime)
             .put("size", item.size).put("hash", item.hash).put("key", b64(item.key.encoded))
+            .put("dur", item.duration).put("h", item.height)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, master()) }
         val sealed = cipher.doFinal(json.toString().toByteArray())
         val part = File(dir, "${item.id}.meta.part")
@@ -104,7 +114,8 @@ class Vault(private val context: Context) {
         cipher.init(Cipher.DECRYPT_MODE, master(), GCMParameterSpec(128, bytes, 1, n))
         val j = JSONObject(String(cipher.doFinal(bytes, 1 + n, bytes.size - 1 - n)))
         return VaultItem(id, j.getString("name"), j.getString("folder"), j.getString("mime"),
-            j.getLong("size"), j.getString("hash"), SecretKeySpec(unb64(j.getString("key")), "AES"))
+            j.getLong("size"), j.getString("hash"), SecretKeySpec(unb64(j.getString("key")), "AES"),
+            j.optLong("dur"), j.optInt("h"))
     }
 
     fun item(id: String): VaultItem? = runCatching { readMeta(id) }.getOrNull()
@@ -116,13 +127,83 @@ class Vault(private val context: Context) {
     /** Removes leftovers of an interrupted move. Originals are only deleted after the record is saved. */
     fun cleanUp() {
         dir.listFiles().orEmpty().forEach {
-            if (it.name.endsWith(".part") || it.name.endsWith(".enc") && !meta(it.name.removeSuffix(".enc")).exists()) {
-                it.delete()
-            }
+            val orphan = (it.name.endsWith(".enc") || it.name.endsWith(".thumb") || it.name.endsWith(".nothumb")) &&
+                !meta(it.name.substringBefore('.')).exists()
+            if (it.name.endsWith(".part") || orphan) it.delete()
         }
     }
 
     fun reader(item: VaultItem) = VaultCrypto.Reader(file(item.id), item.key)
+
+    // ---- Thumbnails: small pictures, encrypted with the video's own key like everything else ----
+    private fun thumbFile(id: String) = File(dir, "$id.thumb")
+
+    private fun probe(setup: (MediaMetadataRetriever) -> Unit): Probe {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            setup(retriever)
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0
+            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val frame = retriever.getFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(0)
+            val jpeg = frame?.let {
+                val width = 320
+                val tall = (it.height * width / it.width.coerceAtLeast(1)).coerceAtLeast(1)
+                val small = Bitmap.createScaledBitmap(it, width, tall, true)
+                ByteArrayOutputStream().also { out -> small.compress(Bitmap.CompressFormat.JPEG, 80, out) }.toByteArray()
+            }
+            Probe(jpeg, duration, height)
+        } catch (e: Exception) {
+            Probe(null, 0, 0)
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    private fun saveThumb(id: String, key: SecretKey, jpeg: ByteArray) {
+        val part = File(dir, "$id.thumb.part")
+        try {
+            FileOutputStream(part).use { out ->
+                VaultCrypto.encrypt(ByteArrayInputStream(jpeg), out, key, jpeg.size.toLong())
+                out.fd.sync()
+            }
+            if (!part.renameTo(thumbFile(id))) part.delete()
+        } catch (e: Exception) {
+            part.delete()
+        }
+    }
+
+    /** The decrypted thumbnail (JPEG bytes), or null when there is none. */
+    fun thumb(item: VaultItem): ByteArray? {
+        val file = thumbFile(item.id)
+        if (!file.exists()) return null
+        return runCatching {
+            ByteArrayOutputStream().also { out -> VaultCrypto.Reader(file, item.key).use { it.copyTo(out) } }.toByteArray()
+        }.getOrNull()
+    }
+
+    /** Videos moved in by older versions have no thumbnail yet: make one from the encrypted copy. */
+    fun backfill(item: VaultItem): VaultItem {
+        if (item.mime.startsWith("audio") || thumbFile(item.id).exists() || File(dir, "${item.id}.nothumb").exists()) return item
+        val found = reader(item).use { r ->
+            probe {
+                it.setDataSource(object : MediaDataSource() {
+                    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int) =
+                        r.read(position, buffer, offset, size)
+                    override fun getSize() = r.length
+                    override fun close() {}
+                })
+            }
+        }
+        if (found.jpeg == null) {
+            File(dir, "${item.id}.nothumb").createNewFile()
+            return item
+        }
+        saveThumb(item.id, item.key, found.jpeg)
+        if (found.duration <= 0 && found.height <= 0) return item
+        return VaultItem(item.id, item.name, item.folder, item.mime, item.size, item.hash, item.key,
+            found.duration, found.height).also { writeMeta(it) }
+    }
 
     // ---- Move in ----
     /** Encrypts and verifies a copy. The original is not touched here. */
@@ -145,6 +226,7 @@ class Vault(private val context: Context) {
         if (dir.usableSpace < size + size / 1000 + 50L * 1024 * 1024) {
             throw IOException("Phone mein jagah kam hai")
         }
+        val look = if (mime.startsWith("video")) probe { it.setDataSource(context, source) } else Probe(null, 0, 0)
         val id = UUID.randomUUID().toString()
         val part = File(dir, "$id.enc.part")
         val key = KeyGenerator.getInstance("AES").run { init(256); generateKey() }
@@ -160,8 +242,9 @@ class Vault(private val context: Context) {
             }
             if (!MessageDigest.isEqual(hash, check)) throw IOException("Verification fail hua")
             if (!part.renameTo(file(id))) throw IOException("Could not save the encrypted file")
-            val item = VaultItem(id, name, folder, mime, size, b64(hash), key)
+            val item = VaultItem(id, name, folder, mime, size, b64(hash), key, look.duration, look.height)
             writeMeta(item)
+            look.jpeg?.let { saveThumb(id, key, it) }
             return item
         } catch (e: Exception) {
             part.delete()
@@ -174,6 +257,8 @@ class Vault(private val context: Context) {
     fun remove(id: String) {
         meta(id).delete()
         file(id).delete()
+        thumbFile(id).delete()
+        File(dir, "$id.nothumb").delete()
     }
 
     // ---- Restore ----

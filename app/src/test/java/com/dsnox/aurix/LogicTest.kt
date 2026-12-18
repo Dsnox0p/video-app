@@ -60,3 +60,30 @@ class LogicTest {
         assertEquals(false, Logic.appOpenAllowed(40_000, 2_000_000, 15_000_000, 30_000, 1_800_000))
     }
 }
+
+class InviteTest {
+    @org.junit.Test fun oneDayPerFriendUpToAYear() {
+        org.junit.Assert.assertEquals(0, Invite.days(0))
+        org.junit.Assert.assertEquals(1, Invite.days(1))
+        org.junit.Assert.assertEquals(120, Invite.days(120))
+        org.junit.Assert.assertEquals(365, Invite.days(365))
+        org.junit.Assert.assertEquals(365, Invite.days(1000))
+        org.junit.Assert.assertEquals(0, Invite.days(-4))
+    }
+
+    @org.junit.Test fun codesLookRightAndAreChecked() {
+        val code = Invite.newCode()
+        org.junit.Assert.assertEquals(8, code.length)
+        org.junit.Assert.assertTrue(Invite.isCode(code))
+        org.junit.Assert.assertFalse(Invite.isCode("ABC"))
+        org.junit.Assert.assertFalse(Invite.isCode("ABCDEFG0")) // 0 is not used: it looks like O
+        org.junit.Assert.assertEquals(100, (1..100).map { Invite.newCode() }.toSet().size)
+    }
+
+    @org.junit.Test fun speedRulerKeepsToStepsOfFiveHundredths() {
+        org.junit.Assert.assertEquals(20, SpeedRuler.toStep(1f))
+        org.junit.Assert.assertEquals(5, SpeedRuler.toStep(0.1f))   // below the 0.25x minimum
+        org.junit.Assert.assertEquals(80, SpeedRuler.toStep(9f))    // above the 4x maximum
+        org.junit.Assert.assertEquals(1.25f, SpeedRuler.toSpeed(SpeedRuler.toStep(1.25f)), 0.0001f)
+    }
+}

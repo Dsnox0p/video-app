@@ -33,6 +33,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var prefs: Prefs
     private lateinit var adapter: FeedAdapter
     private lateinit var search: EditText
+    private lateinit var files: FileActions
+    private lateinit var header: LinearLayout
+    private lateinit var selectBar: LinearLayout
+    private lateinit var actionBar: LinearLayout
+    private lateinit var nav: View
+    private lateinit var countText: android.widget.TextView
+    private lateinit var allBox: FrameLayout
+    private var selecting = false
+    private val picked = linkedSetOf<String>()
     private var tab = 0
     private var folder: String? = null
     private var shownTheme = ""
@@ -46,6 +55,7 @@ class MainActivity : ComponentActivity() {
 
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
+            if (selecting) return leaveSelect()
             folder = null
             render()
         }
@@ -57,11 +67,12 @@ class MainActivity : ComponentActivity() {
         prefs = Prefs(this)
         tab = state?.getInt("tab") ?: 0
         folder = state?.getString("folder")
-        val files = FileActions(this) { model.load() }
+        files = FileActions(this) { model.load(); if (selecting) leaveSelect() }
         adapter = FeedAdapter(::open, files::menu) { folder = it; render() }
+        adapter.pick = ::pickVideo
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
-        val header = LinearLayout(this).apply {
+        header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(8), dp(6))
         }
@@ -101,10 +112,40 @@ class MainActivity : ComponentActivity() {
             }
             adapter = this@MainActivity.adapter
         }
+        selectBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(10), dp(16), dp(6))
+            visibility = View.GONE
+            addView(iconButton(R.drawable.ic_close, "Cancel") { leaveSelect() })
+            countText = label("", 20f).apply {
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+            }
+            addView(countText, LinearLayout.LayoutParams(0, -2, 1f))
+            allBox = FrameLayout(context).apply {
+                contentDescription = "Select all"
+                setOnClickListener { toggleAll() }
+            }
+            addView(allBox, LinearLayout.LayoutParams(dp(28), dp(28)))
+        }
+        actionBar = LinearLayout(this).apply {
+            setBackgroundColor(CARD)
+            visibility = View.GONE
+            listOf(Triple(R.drawable.ic_star, "Add to favorites") { favoriteSelected() },
+                Triple(R.drawable.ic_list, "Add to playlist") { files.addToPlaylist(chosen()) },
+                Triple(R.drawable.ic_trash, "Delete") { files.deleteMany(chosen()) },
+                Triple(R.drawable.ic_more, "More") { shareSelected() },
+            ).forEach { (icon, description, click) ->
+                addView(iconButton(icon, description, click), LinearLayout.LayoutParams(0, dp(56), 1f))
+            }
+        }
+        nav = bottomBar(0)
         root.addView(header)
+        root.addView(selectBar)
         root.addView(search, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), 0, dp(10), 0) })
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
-        root.addView(bottomBar(0))
+        root.addView(nav)
+        root.addView(actionBar)
         themed(root)
         shownTheme = Themes.current.id
 
@@ -220,10 +261,83 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // ---- picking several videos ----
+
+    private fun startSelect(v: Video) {
+        selecting = true
+        picked.clear()
+        picked += v.uri.toString()
+        render()
+    }
+
+    private fun pickVideo(v: Video) {
+        if (!selecting) return startSelect(v)
+        val id = v.uri.toString()
+        if (!picked.add(id)) picked.remove(id)
+        render()
+    }
+
+    private fun leaveSelect() {
+        selecting = false
+        picked.clear()
+        render()
+    }
+
+    private fun toggleAll() {
+        val all = current()
+        val everything = all.isNotEmpty() && picked.size == all.size
+        picked.clear()
+        if (!everything) picked += all.map { it.uri.toString() }
+        render()
+    }
+
+    private fun chosen() = current().filter { it.uri.toString() in picked }
+
+    private fun favoriteSelected() {
+        val uris = chosen().map { it.uri.toString() }
+        if (uris.isEmpty()) return
+        store.saveList("Favorites", (store.tracks("Favorites") + uris).distinct())
+        android.widget.Toast.makeText(this, "Added to Favorites", android.widget.Toast.LENGTH_SHORT).show()
+        leaveSelect()
+    }
+
+    private fun shareSelected() {
+        val videos = chosen()
+        if (videos.isEmpty()) return
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).setType("video/*")
+            .putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(videos.map { it.uri }))
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        startActivity(Intent.createChooser(send, "Share videos"))
+    }
+
+    /** Used by the screenshot test only: opens the picking mode with every video ticked. */
+    internal fun selectAllForTest() {
+        selecting = true
+        picked.clear()
+        picked += current().map { it.uri.toString() }
+        render()
+    }
+
+    private fun updateSelectBars() {
+        header.visibility = if (selecting) View.GONE else View.VISIBLE
+        selectBar.visibility = if (selecting) View.VISIBLE else View.GONE
+        nav.visibility = if (selecting) View.GONE else View.VISIBLE
+        actionBar.visibility = if (selecting) View.VISIBLE else View.GONE
+        if (selecting) {
+            val all = current()
+            countText.text = "${picked.size}/${all.size}"
+            allBox.removeAllViews()
+            allBox.addView(checkBox(all.isNotEmpty() && picked.size == all.size, 28))
+        }
+    }
+
     private fun render() {
-        back.isEnabled = folder != null
+        back.isEnabled = folder != null || selecting
         adapter.grid = prefs.on("grid", false)
         adapter.showNames = prefs.on("showName")
+        adapter.selecting = selecting
+        adapter.selected = picked.toSet()
+        updateSelectBars()
 
         val items = mutableListOf<Item>()
         if (!granted()) {

@@ -95,6 +95,18 @@ class PlayerActivity : ComponentActivity() {
     private var mirror = false
     private var loopMode = 2 // 0 shuffle, 1 repeat one, 2 play in order, 3 stop after this one
     private var sleepJob: Runnable? = null
+    private lateinit var speedLayer: FrameLayout
+    private lateinit var speedText: TextView
+    private lateinit var ruler: SpeedRuler
+    private lateinit var pauseAd: LinearLayout
+    private lateinit var pauseHolder: FrameLayout
+    private val showPauseAd = Runnable {
+        val p = player
+        if (Ads.enabled && !locked && p != null && !p.playWhenReady && !isInPictureInPictureMode) {
+            pauseAd.visibility = View.VISIBLE
+            Ads.banner(this, pauseHolder)
+        }
+    }
 
     private val pickSubtitle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -140,7 +152,80 @@ class PlayerActivity : ComponentActivity() {
         }
         addContentView(lockIcon, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER_VERTICAL or Gravity.START)
             .apply { marginStart = dp(20) })
+        addContentView(buildPauseAd(), FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            .apply { topMargin = dp(84) })
+        speedLayer = buildSpeedPanel()
+        addContentView(speedLayer, FrameLayout.LayoutParams(-1, -1))
         if (prefs.on("clock", false)) addClock()
+    }
+
+    /** The speed box: minus and plus buttons, the current speed, a reset button and a ruler to drag. */
+    private fun buildSpeedPanel(): FrameLayout {
+        ruler = SpeedRuler(this) { applySpeed(it) }
+        speedText = label("", 28f, ACCENT).apply {
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+        }
+        fun round(text: String, description: String, click: () -> Unit) = label(text, 22f).apply {
+            gravity = Gravity.CENTER
+            contentDescription = description
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#55FFFFFF")) }
+            setOnClickListener { click() }
+        }
+        val top = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(round("\u2212", "Slower") { ruler.nudge(-1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(speedText)
+            addView(round("\u21BA", "Reset speed") { applySpeed(1f) },
+                LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginStart = dp(12) })
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(round("+", "Faster") { ruler.nudge(1) }, LinearLayout.LayoutParams(dp(38), dp(38)))
+        }
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(Color.parseColor("#E6262629"), 16)
+            setPadding(dp(14), dp(12), dp(14), dp(8))
+            isClickable = true
+            addView(top)
+            addView(ruler, LinearLayout.LayoutParams(-1, dp(56)).apply { topMargin = dp(8) })
+        }
+        return FrameLayout(this).apply {
+            visibility = View.GONE
+            addView(View(context).apply { setOnClickListener { visibility = View.GONE } }, FrameLayout.LayoutParams(-1, -1))
+            addView(panel, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
+                setMargins(dp(16), 0, dp(16), dp(120))
+            })
+        }
+    }
+
+    private fun applySpeed(value: Float) {
+        speed = value
+        player?.setPlaybackSpeed(value)
+        ruler.setSpeed(value)
+        speedText.text = String.format(java.util.Locale.US, "%.2f X", value)
+    }
+
+    /** A small ad card shown while the video is paused. It sits clear of the controls and has its own close button. */
+    private fun buildPauseAd(): LinearLayout {
+        pauseHolder = FrameLayout(this)
+        pauseAd = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = rounded(Color.parseColor("#CC1C1C1F"), 10)
+            setPadding(dp(6), dp(4), dp(6), dp(6))
+            visibility = View.GONE
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(label("Advertisement", 11f, MUTED), LinearLayout.LayoutParams(0, -2, 1f))
+                addView(label("\u2715", 14f).apply {
+                    gravity = Gravity.CENTER
+                    contentDescription = "Close ad"
+                    setOnClickListener { pauseAd.visibility = View.GONE }
+                }, LinearLayout.LayoutParams(dp(32), dp(26)))
+            })
+            addView(pauseHolder, LinearLayout.LayoutParams(dp(320), dp(50)))
+        }
+        return pauseAd
     }
 
     private fun addClock() {
@@ -473,14 +558,9 @@ class PlayerActivity : ComponentActivity() {
         }, mainExecutor)
     }
 
-    private fun chooseSpeed() {
-        val speeds = floatArrayOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f, 3f)
-        AlertDialog.Builder(this).setTitle("Playback speed")
-            .setSingleChoiceItems(speeds.map { "${it}x" }.toTypedArray(), speeds.indexOfFirst { it == speed }) { d, i ->
-                speed = speeds[i]
-                player?.setPlaybackSpeed(speed)
-                d.dismiss()
-            }.show()
+    internal fun chooseSpeed() {
+        applySpeed(speed)
+        speedLayer.visibility = View.VISIBLE
     }
 
     private fun chooseAudio() {
@@ -840,6 +920,12 @@ class PlayerActivity : ComponentActivity() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         p.setHandleAudioBecomingNoisy(true)
         p.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                handler.removeCallbacks(showPauseAd)
+                if (playWhenReady) pauseAd.visibility = View.GONE
+                else if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) handler.postDelayed(showPauseAd, 700)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 toast("Ye video nahi chal paaya: ${error.errorCodeName}")
             }
@@ -925,6 +1011,7 @@ class PlayerActivity : ComponentActivity() {
         super.onStop()
         handler.removeCallbacks(ticker)
         handler.removeCallbacks(autoHide)
+        handler.removeCallbacks(showPauseAd)
         sleepJob?.let { view.removeCallbacks(it) }
         sleepJob = null
         savePosition()
@@ -941,6 +1028,10 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, config: Configuration) {
         super.onPictureInPictureModeChanged(inPip, config)
-        if (inPip) hideControls() else showControls()
+        if (inPip) {
+            pauseAd.visibility = View.GONE
+            speedLayer.visibility = View.GONE
+            hideControls()
+        } else showControls()
     }
 }

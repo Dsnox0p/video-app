@@ -53,6 +53,11 @@ class FeedAdapter(
     var grid = false
     var showNames = true
 
+    /** While several videos are being picked, a tap ticks a video and each row shows a tick box. */
+    var selecting = false
+    var selected: Set<String> = emptySet()
+    var pick: (Video) -> Unit = {}
+
     fun submit(list: List<Item>) {
         items = list
         notifyDataSetChanged()
@@ -117,21 +122,33 @@ class FeedAdapter(
     }
 
     private fun row(c: Context, item: Item.Clip) = LinearLayout(c).apply {
+        gravity = Gravity.CENTER_VERTICAL
         setPadding(c.dp(12), c.dp(7), c.dp(4), c.dp(7))
+        if (selecting) addView(c.checkBox(item.video.uri.toString() in selected, 26).apply {
+            (layoutParams as LinearLayout.LayoutParams).marginEnd = c.dp(12)
+            contentDescription = "Select ${item.video.name}"
+        })
         addView(c.thumbnail(item.video, item.resume, c.dp(148), c.dp(88)))
         addView(texts(c, item.video).apply { setPadding(c.dp(12), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        addView(dots(c, item.video), LinearLayout.LayoutParams(c.dp(36), c.dp(88)))
-        setOnClickListener { open(item.video) }
+        addView(if (selecting) View(c) else dots(c, item.video), LinearLayout.LayoutParams(c.dp(36), c.dp(88)))
+        setOnClickListener { if (selecting) pick(item.video) else open(item.video) }
+        setOnLongClickListener { pick(item.video); true }
     }
 
     private fun card(c: Context, item: Item.Clip) = LinearLayout(c).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(c.dp(8), c.dp(6), c.dp(8), c.dp(6))
-        addView(c.thumbnail(item.video, item.resume, -1, c.dp(104)))
+        addView(c.thumbnail(item.video, item.resume, -1, c.dp(104)).apply {
+            if (selecting) addView(c.checkBox(item.video.uri.toString() in selected, 24),
+                FrameLayout.LayoutParams(c.dp(24), c.dp(24), Gravity.TOP or Gravity.START).apply {
+                    setMargins(c.dp(6), c.dp(6), 0, 0)
+                })
+        })
         addView(LinearLayout(c).apply {
             addView(texts(c, item.video), LinearLayout.LayoutParams(0, -2, 1f))
-            addView(dots(c, item.video), LinearLayout.LayoutParams(c.dp(28), c.dp(48)))
+            addView(if (selecting) View(c) else dots(c, item.video), LinearLayout.LayoutParams(c.dp(28), c.dp(48)))
         })
-        setOnClickListener { open(item.video) }
+        setOnClickListener { if (selecting) pick(item.video) else open(item.video) }
+        setOnLongClickListener { pick(item.video); true }
     }
 }

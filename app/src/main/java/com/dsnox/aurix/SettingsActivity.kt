@@ -154,9 +154,9 @@ class SettingsActivity : ComponentActivity() {
         content.addView(note("Version ${packageManager.getPackageInfo(packageName, 0).versionName}").apply {
             gravity = android.view.Gravity.CENTER
         })
-        content.addView(label("Nova Player ek video aur music player hai: gestures, subtitles, background play, " +
-            "playlists, private vault, themes aur 2048 game. Ye free hai aur ads se chalta hai. " +
-            "Koi VIP ya subscription nahi.", 15f).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
+        content.addView(label("Nova Player is a free video and music player with gestures, subtitles, background " +
+            "play, playlists, a private folder, themes and a 2048 game. It is supported by ads. Invite friends to " +
+            "earn ad-free VIP days.", 15f).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
         fun card(icon: Int, text: String, click: () -> Unit) = content.addView(
             row(icon, text, null, null, click).apply { background = rounded(CARD, 10) },
             LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(5), 0, dp(5)) })
@@ -164,11 +164,7 @@ class SettingsActivity : ComponentActivity() {
             if (url.isEmpty()) message("This link is not set yet")
             else runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
         }
-        card(R.drawable.ic_refer, "Invite friends, get free VIP") {
-            AlertDialog.Builder(this).setTitle("Invite friends")
-                .setMessage("1 friend = 1 day VIP (ad-free), up to 365 days. This needs our server, which is not connected yet. It is coming soon.")
-                .setPositiveButton("OK", null).show()
-        }
+        card(R.drawable.ic_refer, "Invite friends, get free VIP") { startActivity(Intent(this, InviteActivity::class.java)) }
         link(R.drawable.ic_telegram, "Join our Telegram", Config.TELEGRAM_URL)
         link(R.drawable.ic_youtube, "YouTube channel", Config.YOUTUBE_URL)
         link(R.drawable.ic_instagram, "Follow us on Instagram", Config.INSTAGRAM_URL)
@@ -184,12 +180,7 @@ class SettingsActivity : ComponentActivity() {
                 "Nova Player: https://github.com/Dsnox0p/video-app/releases")
             startActivity(Intent.createChooser(send, "Share"))
         }
-        card(R.drawable.ic_info, "Privacy") {
-            AlertDialog.Builder(this).setTitle("Privacy")
-                .setMessage("Videos, gaane, history aur vault phone par hi rehte hain. Ads Google AdMob se aate hain, " +
-                    "jo apne hisaab se device ki jaankari leta hai. Vault ka koi data ads ko nahi diya jaata.")
-                .setPositiveButton("OK", null).show()
-        }
+        card(R.drawable.ic_info, "Privacy policy") { startActivity(Intent(this, PrivacyActivity::class.java)) }
         content.addView(note("© 2026 Nova Player").apply {
             gravity = android.view.Gravity.CENTER
             setPadding(0, dp(18), 0, 0)

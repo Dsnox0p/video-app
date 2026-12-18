@@ -2,6 +2,7 @@ package com.dsnox.aurix
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -109,4 +110,22 @@ fun Context.tabLabel(text: String, selected: Boolean, sp: Float = 17f) = label(t
         setLayerGravity(0, Gravity.BOTTOM)
         setLayerHeight(0, dp(3))
     }
+}
+
+/** Square tick box used while several items are selected. */
+fun Context.checkBox(on: Boolean, size: Int = 24) = TextView(this).apply {
+    gravity = Gravity.CENTER
+    if (on) {
+        text = "\u2713"
+        textSize = 15f
+        setTextColor(Color.BLACK)
+        typeface = Typeface.DEFAULT_BOLD
+        background = rounded(ACCENT, 6)
+    } else {
+        background = GradientDrawable().apply {
+            setStroke(dp(2), Color.parseColor("#B0B0B5"))
+            cornerRadius = dp(6).toFloat()
+        }
+    }
+    layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
 }

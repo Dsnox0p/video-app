@@ -49,6 +49,26 @@ class MeActivity : ComponentActivity() {
         }
         content.addView(coins, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), dp(8), dp(4), dp(8)) })
 
+        val gold = Color.parseColor("#F2C14E")
+        content.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#2A2012"), Color.parseColor("#1B1A18"))).apply {
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.parseColor("#80F2C14E"))
+            }
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(ImageView(context).apply { setImageResource(R.drawable.ic_crown) }, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), 0, dp(8), 0)
+                addView(context.label("Invite Friends", 17f, gold).apply { typeface = Typeface.DEFAULT_BOLD })
+                addView(context.label("Get up to 1 year free VIP (no ads)", 13f, Color.parseColor("#D9C79A")))
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(context.label("\u203A", 26f, gold))
+            setOnClickListener { go<InviteActivity>() }
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(4), 0, dp(4), dp(8)) })
+
         val tiles = listOf<Triple<String, Int, () -> Unit>>(
             Triple("MP3 Converter", R.drawable.ic_audio) { go<ExtractActivity>() },
             Triple("Privacy", R.drawable.ic_vault) { go<VaultActivity>() },

@@ -52,6 +52,34 @@ class DeviceTest {
         assertTrue(vault.items().none { it.id == item.id })
     }
 
+    @Test(timeout = 180_000) fun vaultKeepsAnEncryptedThumbnail() {
+        val vault = Vault(context)
+        val source = clip()
+        val item = vault.add(source) {}
+        context.contentResolver.delete(source, null, null)
+        val jpeg = vault.thumb(item)
+        assertTrue("thumbnail missing", jpeg != null && jpeg.size > 100)
+        assertTrue(android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg!!.size) != null)
+        // On disk it is encrypted: no JPEG signature.
+        val raw = java.io.File(context.filesDir, "vault/${item.id}.thumb").readBytes()
+        assertFalse(raw[16].toInt() == 0xFF && raw[17].toInt() == 0xD8)
+        assertTrue(vault.items().single { it.id == item.id }.duration > 0)
+        vault.remove(item.id)
+        assertFalse(java.io.File(context.filesDir, "vault/${item.id}.thumb").exists())
+    }
+
+    @Test(timeout = 180_000) fun vaultMakesThumbnailForAnOlderItem() {
+        val vault = Vault(context)
+        val source = clip()
+        val item = vault.add(source) {}
+        context.contentResolver.delete(source, null, null)
+        java.io.File(context.filesDir, "vault/${item.id}.thumb").delete()
+        assertTrue(vault.thumb(item) == null)
+        val updated = vault.backfill(item)
+        assertTrue(vault.thumb(updated) != null)
+        vault.remove(item.id)
+    }
+
     @Test(timeout = 180_000) fun pinLocksAfterFiveWrongTries() {
         val vault = Vault(context)
         vault.setPin("1234")
@@ -115,6 +143,14 @@ class DeviceTest {
         log("9-themes-all", sheet, 900)
     }
 
+    private fun logScreen(name: String) {
+        val picture = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+        val small = android.graphics.Bitmap.createScaledBitmap(picture, 300, picture.height * 300 / picture.width, true)
+        val bytes = ByteArrayOutputStream().also { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, it) }
+        val parts = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP).chunked(3000)
+        parts.forEachIndexed { i, part -> android.util.Log.i("NOVASHOT", "$name ${i + 1}/${parts.size} $part") }
+    }
+
     /** Not a check: saves pictures of the main screens so the design can be reviewed. */
     @Test(timeout = 240_000) fun savesScreenshots() {
         val store = Store(context)
@@ -161,6 +197,57 @@ class DeviceTest {
         shot("8-history", HistoryActivity::class.java)
         shot("a-coins", CoinsActivity::class.java)
         shot("b-player", PlayerActivity::class.java, uri = seeded[0])
+        shot("c-invite", InviteActivity::class.java)
+        shot("d-privacy", PrivacyActivity::class.java)
+        shot("e-clean", CleanActivity::class.java)
+
+        // The picking mode of the video list.
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            Thread.sleep(2500)
+            scenario.onActivity { it.selectAllForTest() }
+            Thread.sleep(1200)
+            logScreen("f-select")
+        }
+        // The delete box.
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            Thread.sleep(2500)
+            scenario.onActivity { activity ->
+                val videos = (0 until 3).map { i -> Video(i.toLong(), seeded[i], "sample-$i.mp4", "Camera", 5000, 1000, 0, "") }
+                FileActions(activity) {}.deleteMany(videos)
+            }
+            Thread.sleep(1200)
+            logScreen("g-delete")
+        }
+        // The speed ruler.
+        ActivityScenario.launch<PlayerActivity>(Intent(context, PlayerActivity::class.java).setData(seeded[0])).use { scenario ->
+            Thread.sleep(2500)
+            scenario.onActivity { it.chooseSpeed() }
+            Thread.sleep(800)
+            logScreen("h-speed")
+        }
+        // The Privacy Folder list, with a thumbnail, after typing the PIN.
+        val vault = Vault(context)
+        vault.setPin("1234")
+        val moved = clip()
+        val item = vault.add(moved) {}
+        context.contentResolver.delete(moved, null, null)
+        ActivityScenario.launch(VaultActivity::class.java).use { scenario ->
+            Thread.sleep(1500)
+            "1234".forEach { digit ->
+                scenario.onActivity { activity ->
+                    val found = ArrayList<android.view.View>()
+                    activity.window.decorView.findViewsWithText(found, digit.toString(), android.view.View.FIND_VIEWS_WITH_TEXT)
+                    found.firstOrNull { it is android.widget.TextView && it.text.toString() == digit.toString() }?.performClick()
+                }
+                Thread.sleep(150)
+            }
+            Thread.sleep(3500)
+            logScreen("i-vault-list")
+            scenario.onActivity { it.selectAllForTest() }
+            Thread.sleep(1200)
+            logScreen("j-vault-select")
+        }
+        vault.remove(item.id)
         seeded.forEach { context.contentResolver.delete(it, null, null) }
         store.clearHistory()
     }
@@ -178,6 +265,12 @@ class DeviceTest {
     @Test(timeout = 60_000) fun opensTrash() { opens(TrashActivity::class.java) }
     @Test(timeout = 60_000) fun opensClean() { opens(CleanActivity::class.java) }
     @Test(timeout = 60_000) fun opensExtract() { opens(ExtractActivity::class.java) }
+    @Test(timeout = 60_000) fun opensInvite() { opens(InviteActivity::class.java) }
+    @Test(timeout = 60_000) fun opensPrivacy() { opens(PrivacyActivity::class.java) }
+
+    @Test(timeout = 120_000) fun cleanFindsJunkAndStops() {
+        ActivityScenario.launch(CleanActivity::class.java).use { Thread.sleep(6000) }
+    }
 
     private fun clip() = video("clip-test.mp4").also { uri ->
         context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->

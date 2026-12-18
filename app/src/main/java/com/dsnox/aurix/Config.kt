@@ -12,6 +12,12 @@ object Config {
     const val APP_OPEN_GAP_MS = 30 * 60_000L
     const val APP_OPEN_MIN_AWAY_MS = 30_000L
 
+    /** Link put into the share message. */
+    const val SHARE_LINK = "https://github.com/Dsnox0p/video-app/releases"
+
+    /** Turns on when the invite server is connected. Until then no invite rewards can be given. */
+    const val INVITES_LIVE = false
+
     /** Fill these in to switch the buttons on About Us on. An empty link shows "not set yet". */
     const val TELEGRAM_URL = ""
     const val YOUTUBE_URL = ""
