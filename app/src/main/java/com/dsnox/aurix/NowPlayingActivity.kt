@@ -52,7 +52,7 @@ class NowPlayingActivity : ComponentActivity() {
     private var controller: MediaController? = null
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var store: MusicStore
-    private lateinit var background: PlayerBackground
+    private lateinit var wallpaper: PlayerBackground
     private lateinit var vinyl: VinylView
     private lateinit var titleView: TextView
     private lateinit var artistView: TextView
@@ -100,7 +100,7 @@ class NowPlayingActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         store = MusicStore(this)
-        background = PlayerBackground(this, ui.getInt("theme", 0))
+        wallpaper = PlayerBackground(this, ui.getInt("theme", 0))
         vinyl = VinylView(this)
         titleView = label("", 17f).apply {
             gravity = Gravity.CENTER
@@ -201,7 +201,7 @@ class NowPlayingActivity : ComponentActivity() {
         layer = FrameLayout(this).apply { visibility = View.GONE }
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(background, FrameLayout.LayoutParams(-1, -1))
+            addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
             addView(page, FrameLayout.LayoutParams(-1, -1))
             addView(layer, FrameLayout.LayoutParams(-1, -1))
         })
@@ -662,7 +662,7 @@ class NowPlayingActivity : ComponentActivity() {
 
     private fun choose(index: Int) {
         ui.edit().putInt("theme", index).apply()
-        background.theme = index
+        wallpaper.theme = index
     }
 
     private companion object {
