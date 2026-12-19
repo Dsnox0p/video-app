@@ -139,7 +139,7 @@ class InviteActivity : ComponentActivity() {
             })
             addView(label("1 friend = 1 day VIP", 13f, Color.parseColor("#6B4A12")))
             setOnClickListener {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invite.shareText(code, Remote.shareLink(this)))
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invite.shareText(code, Remote.shareLink(this@InviteActivity)))
                 startActivity(Intent.createChooser(send, "Share to Friends"))
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
