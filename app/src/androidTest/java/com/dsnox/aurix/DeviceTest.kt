@@ -324,8 +324,11 @@ class DeviceTest {
                 logScreen("np-themes")
             }
         } finally {
-            InstrumentationRegistry.getInstrumentation().runOnMainSync { c.stop(); c.clearMediaItems() }
-            androidx.media3.session.MediaController.releaseFuture(future)
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                c.stop()
+                c.clearMediaItems()
+                androidx.media3.session.MediaController.releaseFuture(future)
+            }
         }
     }
 
