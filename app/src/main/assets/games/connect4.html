@@ -1,0 +1,18 @@
+<!doctype html><html data-game="connect4"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Connect Four</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById('c'),x=c.getContext('2d'),W=350,H=420;Nova.size(c,W,H);
+let b,turn,done,wins=0,played=0;
+function start(){b=Array.from({length:6},()=>Array(7).fill(0));turn=1;done=false;draw();Nova.score(wins*10);Nova.mid('You red  ·  Phone yellow')}
+function draw(){x.fillStyle='#10161d';x.fillRect(0,0,W,H);x.fillStyle='#1d4ed8';x.fillRect(0,40,W,360);
+ for(let r=0;r<6;r++)for(let k=0;k<7;k++){x.fillStyle=['#0b1220','#ef4444','#facc15'][b[r][k]];x.beginPath();x.arc(25+k*50,65+r*58,22,0,7);x.fill()}}
+function drop(col,p){for(let r=5;r>=0;r--)if(!b[r][col]){b[r][col]=p;return r}return -1}
+function four(p){for(let r=0;r<6;r++)for(let k=0;k<7;k++)for(const[dr,dk]of[[0,1],[1,0],[1,1],[1,-1]]){let n=0;for(let i=0;i<4;i++){const rr=r+dr*i,kk=k+dk*i;if(rr>=0&&rr<6&&kk>=0&&kk<7&&b[rr][kk]==p)n++}if(n==4)return true}return false}
+function full(){return b[0].every(v=>v)}
+function undo(col){for(let r=0;r<6;r++)if(b[r][col]){b[r][col]=0;return}}
+function ai(){const cols=[0,1,2,3,4,5,6].filter(k=>!b[0][k]);
+ for(const p of[2,1])for(const k of cols){drop(k,p);const w=four(p);undo(k);if(w)return k}
+ const pref=[3,2,4,1,5,0,6].filter(k=>cols.includes(k));return Math.random()<.3?cols[Nova.rand(cols.length)]:pref[0]}
+function finish(t){done=true;played++;if(t==1)wins++;Nova.score(wins*10);try{if(window.NovaGame)NovaGame.over(Nova.id,wins*10)}catch(e){}
+ setTimeout(()=>Nova.show(t==1?'You win!':t==2?'Phone wins':'Draw','Wins this session: '+wins+' of '+played,'Next round'),500)}
+c.addEventListener('pointerdown',e=>{if(done)return;const k=Math.floor(Nova.pos(c,e).x/50);if(k<0||k>6||drop(k,1)<0)return;draw();
+ if(four(1))return finish(1);if(full())return finish(0);const m=ai();drop(m,2);draw();if(four(2))return finish(2);if(full())finish(0)});
+Nova.restart=start;start();
+</script></body></html>

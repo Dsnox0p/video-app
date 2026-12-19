@@ -200,6 +200,13 @@ class DeviceTest {
         shot("c-invite", InviteActivity::class.java)
         shot("d-privacy", PrivacyActivity::class.java)
         shot("e-clean", CleanActivity::class.java)
+        shot("g-games", GameActivity::class.java)
+        ActivityScenario.launch<GamePlayActivity>(
+            Intent(context, GamePlayActivity::class.java).putExtra("id", "snake")).use {
+            Thread.sleep(2500)
+            logScreen("h-play")
+        }
+        shot("i-converter", ExtractActivity::class.java)
 
         // The picking mode of the video list.
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -265,6 +272,23 @@ class DeviceTest {
     @Test(timeout = 60_000) fun opensTrash() { opens(TrashActivity::class.java) }
     @Test(timeout = 60_000) fun opensClean() { opens(CleanActivity::class.java) }
     @Test(timeout = 60_000) fun opensExtract() { opens(ExtractActivity::class.java) }
+    @Test(timeout = 120_000) fun everyGamePageLoads() {
+        // Each game must start inside the app's own web view and answer the score bridge.
+        Games.all.forEach { game ->
+            ActivityScenario.launch<GamePlayActivity>(
+                Intent(context, GamePlayActivity::class.java).putExtra("id", game.id)).use { scenario ->
+                Thread.sleep(1200)
+                scenario.onActivity { assertTrue(it.window.decorView.height > 0) }
+            }
+        }
+        assertEquals(15, Games.all.size)
+        assertEquals(Games.all.size, Games.all.map { it.id }.toSet().size)
+        Games.all.forEach { game ->
+            val file = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("games/${game.id}.html")
+            assertTrue(file.bufferedReader().use { it.readText() }.contains("data-game=\"${game.id}\""))
+        }
+    }
+
     @Test(timeout = 60_000) fun opensInvite() { opens(InviteActivity::class.java) }
     @Test(timeout = 60_000) fun opensPrivacy() { opens(PrivacyActivity::class.java) }
 

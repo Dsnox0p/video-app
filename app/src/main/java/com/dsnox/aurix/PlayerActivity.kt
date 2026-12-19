@@ -11,6 +11,9 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.os.SystemClock
+import com.google.android.gms.ads.AdSize
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.media.audiofx.AudioEffect
@@ -104,7 +107,8 @@ class PlayerActivity : ComponentActivity() {
         val p = player
         if (Ads.enabled && !locked && p != null && !p.playWhenReady && !isInPictureInPictureMode) {
             pauseAd.visibility = View.VISIBLE
-            Ads.banner(this, pauseHolder)
+            Ads.banner(this, pauseHolder,
+                if (resources.displayMetrics.heightPixels > resources.displayMetrics.widthPixels) AdSize.MEDIUM_RECTANGLE else AdSize.LARGE_BANNER)
         }
     }
 
@@ -156,6 +160,14 @@ class PlayerActivity : ComponentActivity() {
             .apply { topMargin = dp(84) })
         speedLayer = buildSpeedPanel()
         addContentView(speedLayer, FrameLayout.LayoutParams(-1, -1))
+        dragHint = label("", 34f, ACCENT).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(14), dp(28), dp(14))
+            background = rounded(Color.parseColor("#CC101312"), 18)
+            visibility = View.GONE
+        }
+        addContentView(dragHint, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         if (prefs.on("clock", false)) addClock()
     }
 
@@ -223,7 +235,7 @@ class PlayerActivity : ComponentActivity() {
                     setOnClickListener { pauseAd.visibility = View.GONE }
                 }, LinearLayout.LayoutParams(dp(32), dp(26)))
             })
-            addView(pauseHolder, LinearLayout.LayoutParams(dp(320), dp(50)))
+            addView(pauseHolder, LinearLayout.LayoutParams(-2, -2))
         }
         return pauseAd
     }
@@ -276,6 +288,79 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private lateinit var dragHint: TextView
+    private var tapSeconds = 10
+    private var tapLeft = false
+    private var tapAt = 0L
+    private var ripple: (Boolean, Float, Float) -> Unit = { _, _, _ -> }
+
+    /**
+     * Press and hold the speed button, then slide the finger right/up for faster and left/down for slower.
+     * A short tap still opens the speed box.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun speedDrag(button: ImageView): ImageView {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        var dragging = false
+        var moved = false
+        var originX = 0f
+        var originY = 0f
+        var originSpeed = 1f
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        val begin = Runnable {
+            dragging = true
+            originSpeed = speed
+            button.parent?.requestDisallowInterceptTouchEvent(true)
+            button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            dragHint.text = String.format(java.util.Locale.US, "%.2f X", speed)
+            dragHint.animate().cancel()
+            dragHint.alpha = 1f
+            dragHint.visibility = View.VISIBLE
+        }
+        button.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragging = false
+                    moved = false
+                    originX = e.rawX
+                    originY = e.rawY
+                    handler.postDelayed(begin, 350)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging) {
+                        if (abs(e.rawX - originX) > slop || abs(e.rawY - originY) > slop) {
+                            moved = true
+                            handler.removeCallbacks(begin)
+                        }
+                    } else {
+                        // About 12 dp of sliding is one step of 0.05.
+                        val steps = ((e.rawX - originX) - (e.rawY - originY)) / dp(12)
+                        val value = (originSpeed + Math.round(steps) * 0.05f).coerceIn(0.25f, 4f)
+                        val rounded = Math.round(value * 20) / 20f
+                        if (rounded != speed) {
+                            applySpeed(rounded)
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        dragHint.text = String.format(java.util.Locale.US, "%.2f X", rounded)
+                        keepControls()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    handler.removeCallbacks(begin)
+                    if (dragging) {
+                        dragging = false
+                        dragHint.animate().alpha(0f).setStartDelay(500).setDuration(250)
+                            .withEndAction { dragHint.visibility = View.GONE }.start()
+                    } else if (e.actionMasked == MotionEvent.ACTION_UP && !moved) {
+                        v.performClick()
+                    }
+                }
+            }
+            true
+        }
+        return button
+    }
+
     private fun roundIcon(res: Int, description: String, click: () -> Unit) = icon(res, description, 44, click).apply {
         background = rounded(Color.parseColor("#66000000"), 22)
     }
@@ -319,7 +404,7 @@ class PlayerActivity : ComponentActivity() {
             addView(icon(R.drawable.ic_prev, "Previous") { player?.seekToPreviousMediaItem() })
             addView(icon(R.drawable.ic_next, "Next") { player?.seekToNextMediaItem() })
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(icon(R.drawable.ic_speed, "Speed") { chooseSpeed() })
+            addView(speedDrag(icon(R.drawable.ic_speed, "Speed (hold and slide to change)") { chooseSpeed() }))
             addView(icon(R.drawable.ic_aspect, "Screen size") { cycleResize() })
             addView(icon(R.drawable.ic_rotate, "Rotate") { rotate() })
             if (packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) {
@@ -426,6 +511,34 @@ class PlayerActivity : ComponentActivity() {
         }
         addContentView(hint, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
+        val rippleBox = FrameLayout(this).apply { visibility = View.GONE }
+        val rippleBackground = View(this)
+        val rippleText = label("", 20f).apply {
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
+            setShadowLayer(8f, 0f, 2f, Color.BLACK)
+        }
+        rippleBox.addView(rippleBackground, FrameLayout.LayoutParams(-1, -1))
+        rippleBox.addView(rippleText, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        addContentView(rippleBox, FrameLayout.LayoutParams(1, 1))
+        ripple = { left, x, y ->
+            val w = view.width / 2
+            val params = FrameLayout.LayoutParams(w, view.height, if (left) Gravity.START else Gravity.END)
+            rippleBox.layoutParams = params
+            // A soft glow that is round on the screen's inner edge.
+            val r = view.height / 2f
+            rippleBackground.background = GradientDrawable().apply {
+                setColor(Color.parseColor("#33FFFFFF"))
+                cornerRadii = if (left) floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f) else floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+            }
+            rippleText.text = (if (left) "\u25C0\u25C0\n-" else "\u25B6\u25B6\n+") + "${tapSeconds}s"
+            rippleBox.animate().cancel()
+            rippleBox.alpha = 1f
+            rippleBox.visibility = View.VISIBLE
+            rippleBox.animate().alpha(0f).setStartDelay(450).setDuration(300)
+                .withEndAction { rippleBox.visibility = View.GONE }.start()
+        }
+
         val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean {
                 mode = 0
@@ -456,7 +569,17 @@ class PlayerActivity : ComponentActivity() {
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (!prefs.on("doubleTap")) return true
-                if (e.x < view.width / 2f) player?.seekBack() else player?.seekForward()
+                val p = player ?: return true
+                val left = e.x < view.width / 2f
+                val now = SystemClock.elapsedRealtime()
+                // Quick repeated taps on the same side add up: 10, 20, 30 seconds.
+                tapSeconds = if (left == tapLeft && now - tapAt < 1200) tapSeconds + 10 else 10
+                tapLeft = left
+                tapAt = now
+                val target = p.currentPosition + (if (left) -10_000L else 10_000L)
+                p.seekTo(target.coerceIn(0, if (p.duration > 0) p.duration else target))
+                if (prefs.on("vibrate")) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                ripple(left, e.x, e.y)
                 return true
             }
 

@@ -1,0 +1,20 @@
+<!doctype html><html data-game="brick"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Brick Breaker</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById('c'),x=c.getContext('2d'),W=360,H=540;Nova.size(c,W,H);
+let px,bx,by,vx,vy,bricks,score,lives,run,level,raf;
+function build(){bricks=[];for(let r=0;r<5+Math.min(level,3);r++)for(let k=0;k<8;k++)bricks.push({x:k*45+3,y:60+r*20,w:39,h:14,c:'hsl('+(r*48)+',75%,58%)'})}
+function start(){px=W/2;score=0;lives=3;level=1;build();reset();Nova.score(0);cancelAnimationFrame(raf);loop()}
+function reset(){run=false;bx=px;by=478;vx=0;vy=0}
+function launch(){if(!run){run=true;const s=4.4+level*.4;vx=s*.5*(Math.random()<.5?-1:1);vy=-s}}
+function loop(){step();draw();raf=requestAnimationFrame(loop)}
+function step(){if(!run){bx=px;return}bx+=vx;by+=vy;
+ if(bx<7){bx=7;vx=-vx}if(bx>W-7){bx=W-7;vx=-vx}if(by<7){by=7;vy=-vy}
+ if(vy>0&&by>=486&&by<=500&&bx>px-38&&bx<px+38){vy=-Math.abs(vy);vx=(bx-px)/38*5.2}
+ for(let i=0;i<bricks.length;i++){const b=bricks[i];if(bx>b.x-6&&bx<b.x+b.w+6&&by>b.y-6&&by<b.y+b.h+6){bricks.splice(i,1);vy=-vy;score+=10;Nova.score(score);break}}
+ if(!bricks.length){level++;build();reset()}
+ if(by>H){lives--;if(lives<=0){cancelAnimationFrame(raf);draw();Nova.over(score)}else reset()}}
+function draw(){x.fillStyle='#10161d';x.fillRect(0,0,W,H);bricks.forEach(b=>{x.fillStyle=b.c;x.fillRect(b.x,b.y,b.w,b.h)});
+ x.fillStyle='#27d37a';x.fillRect(px-38,494,76,10);x.fillStyle='#fff';x.beginPath();x.arc(bx,by,6,0,7);x.fill();
+ x.fillStyle='#8a97a6';x.font='14px system-ui';x.fillText('Lives '+lives+'   Level '+level,10,H-12);if(!run)x.fillText('Drag to move, tap to launch',W/2-82,300)}
+c.addEventListener('pointermove',e=>{px=Math.max(38,Math.min(W-38,Nova.pos(c,e).x))});
+c.addEventListener('pointerdown',e=>{px=Math.max(38,Math.min(W-38,Nova.pos(c,e).x));launch()});
+Nova.restart=start;start();
+</script></body></html>

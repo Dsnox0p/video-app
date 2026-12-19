@@ -1,0 +1,9 @@
+<!doctype html><html data-game="slidepuzzle"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Slide Puzzle</title><link rel="stylesheet" href="common.css"><style>#b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,56vh);aspect-ratio:1;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px}.p{background:#27d37a;color:#03170c;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:clamp(30px,14vw,60px);font-weight:800}.p.e{background:transparent}</style></head><body><div id="b"></div><script src="common.js"></script><script>const B=document.getElementById('b');let t,moves;
+function start(){t=[1,2,3,4,5,6,7,8,0];let e=8;for(let i=0;i<120;i++){const o=[];const r=e/3|0,k=e%3;if(r>0)o.push(e-3);if(r<2)o.push(e+3);if(k>0)o.push(e-1);if(k<2)o.push(e+1);const n=o[Nova.rand(o.length)];[t[e],t[n]]=[t[n],t[e]];e=n}
+ if(solved())return start();moves=0;Nova.score(0);Nova.mid('Moves 0');draw()}
+function solved(){return t.every((v,i)=>v==(i+1)%9)}
+function draw(){B.innerHTML='';t.forEach((v,i)=>{const d=document.createElement('div');d.className='p'+(v?'':' e');d.textContent=v||'';d.onclick=()=>tap(i);B.appendChild(d)})}
+function tap(i){const e=t.indexOf(0),r=i/3|0,k=i%3,er=e/3|0,ek=e%3;if(Math.abs(r-er)+Math.abs(k-ek)!=1)return;[t[i],t[e]]=[t[e],t[i]];moves++;Nova.mid('Moves '+moves);draw();
+ if(solved()){const sc=Math.max(10,300-moves*3);Nova.score(sc);setTimeout(()=>Nova.over(sc),400)}}
+Nova.restart=start;start();
+</script></body></html>

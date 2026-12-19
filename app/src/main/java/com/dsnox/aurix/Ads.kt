@@ -102,15 +102,16 @@ object Ads {
         }
     }
 
-    fun banner(activity: Activity, holder: FrameLayout) {
+    /** Bigger ads earn more and are easier to see: a large banner (320x100) or a medium rectangle (300x250). */
+    fun banner(activity: Activity, holder: FrameLayout, size: AdSize = AdSize.LARGE_BANNER) {
         if (Wallet(activity).adFreeLeft() > 0) {
             (holder.getChildAt(0) as? AdView)?.destroy()
             holder.removeAllViews()
         } else if (!ready) {
-            holder.postDelayed({ if (!activity.isDestroyed) banner(activity, holder) }, 1000)
+            holder.postDelayed({ if (!activity.isDestroyed) banner(activity, holder, size) }, 1000)
         } else if (holder.childCount == 0) {
             val view = AdView(activity)
-            view.setAdSize(AdSize.BANNER)
+            view.setAdSize(size)
             view.adUnitId = BuildConfig.BANNER_ID
             view.adListener = object : AdListener() {
                 override fun onAdImpression() = Backend.adShown(activity)
@@ -138,6 +139,33 @@ object Ads {
                     }
                 })
         }
+    }
+
+    /** True after a game round ended; the next time the game list is shown it may show a full-screen ad. */
+    @Volatile var gameDone = false
+
+    /** Loads a full-screen ad ahead of time so that it is ready when a game round ends. */
+    fun warm(activity: Activity) {
+        if (!enabled || !ready || interstitial != null || Wallet(activity).adFreeLeft() > 0) return
+        InterstitialAd.load(activity.applicationContext, BuildConfig.INTERSTITIAL_ID, request(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(loaded: InterstitialAd) {
+                    interstitial = loaded
+                }
+            })
+    }
+
+    /** Full-screen ad after playing a game, at most once every [Config.GAME_AD_GAP_MS]. */
+    fun afterGame(activity: Activity) {
+        if (!enabled || !ready || !gameDone || Wallet(activity).adFreeLeft() > 0) return
+        val ad = interstitial
+        if (ad != null && SystemClock.elapsedRealtime() - lastShown > Config.GAME_AD_GAP_MS) {
+            gameDone = false
+            interstitial = null
+            lastShown = SystemClock.elapsedRealtime()
+            ad.fullScreenContentCallback = counter(activity)
+            ad.show(activity)
+        } else if (ad == null) warm(activity)
     }
 
     /** Coins are added only when the SDK reports that the reward was earned. */

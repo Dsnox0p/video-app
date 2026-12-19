@@ -44,6 +44,7 @@
         <activity android:name=".CoinsActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".FilesActivity" android:exported="false" />
+        <activity android:name=".GamePlayActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".GameActivity" android:exported="false" />
         <activity android:name=".MeActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />

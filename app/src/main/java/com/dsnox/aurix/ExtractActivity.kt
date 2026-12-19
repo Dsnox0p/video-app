@@ -4,7 +4,6 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.view.WindowManager
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import kotlin.concurrent.thread
@@ -15,18 +14,25 @@ class ExtractActivity : ComponentActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val content = column()
-        content.addView(title("Audio nikalo"))
-        content.addView(note("Video dabao. Uski awaaz M4A file banke Music/NovaPlayer mein save hogi. " +
+        val adapter = RowAdapter({ row -> row.video?.let { extract(it) } }, { extract(it) })
+        val list = androidx.recyclerview.widget.RecyclerView(this).apply {
+            layoutManager = androidx.recyclerview.widget.LinearLayoutManager(context)
+            this.adapter = adapter
+        }
+        val head = column()
+        head.addView(title("Audio nikalo"))
+        head.addView(note("Video dabao. Uski awaaz M4A file banke Music/NovaPlayer mein save hogi. " +
             "Videos yahan na dikhein to pehle Video tab mein permission do."))
-        content.addView(list)
-        themed(ScrollView(this).apply { fitsSystemWindows = true; addView(content) })
+        themed(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            fitsSystemWindows = true
+            addView(head)
+            addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
+        })
         model.videos.observe(this) { videos ->
-            list.removeAllViews()
-            videos.sortedByDescending { it.added }.take(200).forEach { v ->
-                list.addView(button("${v.name}\n${Logic.time(v.duration)}") { extract(v) })
-            }
+            adapter.submit(videos.sortedByDescending { it.added }.take(300).map {
+                Row(it.name, "${Logic.time(it.duration)}  \u2022  ${Logic.size(it.size)}", it, null)
+            })
         }
         model.load()
     }

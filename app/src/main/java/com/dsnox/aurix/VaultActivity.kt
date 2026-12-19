@@ -465,17 +465,19 @@ class VaultActivity : ComponentActivity() {
         startActivity(Intent(this, VaultPlayerActivity::class.java).putExtra("id", item.id))
     }
 
-    /** Lists the phone's videos or songs so that several can be picked and moved in at once. */
+    /** Lists the phone's videos or songs, with a picture for each, so that several can be picked and moved in at once. */
     private fun pick() {
         val audio = music
         thread {
-            val found = mutableListOf<Triple<Uri, String, Long>>()
+            val found = mutableListOf<PickItem>()
             val base = if (audio) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             val error = try {
                 contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME,
-                    MediaStore.MediaColumns.SIZE), null, null, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
-                    while (c.moveToNext() && found.size < 300) {
-                        found += Triple(ContentUris.withAppendedId(base, c.getLong(0)), c.getString(1) ?: "file", c.getLong(2))
+                    MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DURATION), null, null,
+                    "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
+                    while (c.moveToNext() && found.size < 500) {
+                        found += PickItem(ContentUris.withAppendedId(base, c.getLong(0)), c.getString(1) ?: "file",
+                            "${Logic.time(c.getLong(3))}  \u2022  ${Logic.size(c.getLong(2))}")
                     }
                 }
                 null
@@ -487,23 +489,12 @@ class VaultActivity : ComponentActivity() {
                     isDestroyed -> {}
                     error != null -> message(error)
                     found.isEmpty() -> message("Koi file nahi mili")
-                    else -> choose(found)
+                    else -> showPicker(if (audio) "Choose songs" else "Choose videos", !audio, found, "Move to Privacy Folder") {
+                        confirmMove(it)
+                    }
                 }
             }
         }
-    }
-
-    private fun choose(found: List<Triple<Uri, String, Long>>) {
-        val chosen = BooleanArray(found.size)
-        AlertDialog.Builder(this).setTitle(if (music) "Gaane chuno" else "Video chuno")
-            .setMultiChoiceItems(found.map { "${it.second}  •  ${Logic.size(it.third)}" }.toTypedArray(), chosen) { _, i, on ->
-                chosen[i] = on
-            }
-            .setPositiveButton("Move") { _, _ ->
-                val picked = found.filterIndexed { i, _ -> chosen[i] }.map { it.first }
-                if (picked.isNotEmpty()) confirmMove(picked)
-            }
-            .setNegativeButton("Cancel", null).show()
     }
 
     // ---- menu for one file ----

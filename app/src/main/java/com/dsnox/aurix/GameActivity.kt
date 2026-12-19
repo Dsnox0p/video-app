@@ -1,105 +1,127 @@
 package com.dsnox.aurix
 
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.GestureDetector
+import android.text.TextUtils
 import android.view.Gravity
-import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
-import kotlin.math.abs
-import kotlin.random.Random
+import com.google.android.gms.ads.AdSize
 
-/** 2048: swipe to slide the tiles and join equal numbers. */
+/** The Game tab: rows of small games to play offline, with ads in between. */
 class GameActivity : ComponentActivity() {
-    private var board = IntArray(16)
-    private var score = 0
-    private val cells = mutableListOf<TextView>()
-    private var status: TextView? = null
+    private lateinit var content: LinearLayout
+    private var adHolder: FrameLayout? = null
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
-        val content = column()
-        page.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
-        page.addView(bottomBar(2))
-        if (!Prefs(this).on("games")) {
-            content.addView(note("Games band hain. Me → Settings se chalu karo."))
-            themed(page)
-            return
-        }
-        content.addView(title("2048"))
-        status = note("").also { content.addView(it) }
-        val size = (resources.displayMetrics.widthPixels - dp(56)) / 4
-        repeat(4) {
-            val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
-            repeat(4) {
-                val cell = label("", 24f).apply { gravity = Gravity.CENTER }
-                cells += cell
-                row.addView(cell, LinearLayout.LayoutParams(size, size).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-            }
-            content.addView(row)
-        }
-        content.addView(button("Naya game") { restart() })
-        themed(page)
+    private fun gradient(game: Game, radius: Int) = GradientDrawable(GradientDrawable.Orientation.TL_BR, game.colors)
+        .apply { cornerRadius = dp(radius).toFloat() }
 
-        val detector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent) = true
-            override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
-                val direction = if (abs(vx) > abs(vy)) (if (vx < 0) 0 else 1) else (if (vy < 0) 2 else 3)
-                move(direction)
-                return true
-            }
+    private fun open(game: Game) =
+        startActivity(Intent(this, GamePlayActivity::class.java).putExtra("id", game.id))
+
+    private fun play(label: String, game: Game) = label(label, 12f, game.colors[1]).apply {
+        gravity = Gravity.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        background = rounded(Color.WHITE, 15)
+    }
+
+    /** A big colourful card with a PLAY button. */
+    private fun card(game: Game, width: Int, height: Int) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        background = gradient(game, 18)
+        setPadding(dp(8), dp(10), dp(8), dp(10))
+        addView(label(game.icon, if (width > 120) 46f else 38f).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(-1, 0, 1f))
+        addView(label(game.name, 13f).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            typeface = Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(2), 0, dp(6)) })
+        addView(play("PLAY", game), LinearLayout.LayoutParams(-1, dp(28)))
+        contentDescription = game.name
+        setOnClickListener { open(game) }
+        layoutParams = LinearLayout.LayoutParams(dp(width), dp(height)).apply { marginEnd = dp(10) }
+    }
+
+    /** A small icon with the name below. */
+    private fun tile(game: Game) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(label(game.icon, 30f).apply { gravity = Gravity.CENTER; background = gradient(game, 16) },
+            LinearLayout.LayoutParams(dp(68), dp(68)))
+        addView(label(game.name, 12f, Color.parseColor("#D0D0D5")).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, LinearLayout.LayoutParams(dp(76), -2).apply { topMargin = dp(6) })
+        contentDescription = game.name
+        setOnClickListener { open(game) }
+        layoutParams = LinearLayout.LayoutParams(dp(80), -2).apply { marginEnd = dp(6) }
+    }
+
+    private fun section(title: String, items: List<Game>, big: Boolean = false, wide: Boolean = false) {
+        if (items.isEmpty()) return
+        content.addView(label(title, 19f).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(16), dp(22), dp(16), dp(10))
         })
-        content.setOnTouchListener { _, e -> detector.onTouchEvent(e) }
-
-        val saved = state?.getIntArray("board")
-        if (saved != null) {
-            board = saved
-            score = state.getInt("score")
-            draw()
-        } else restart()
+        val row = LinearLayout(this).apply { setPadding(dp(16), 0, dp(6), 0) }
+        items.forEach { row.addView(if (wide) card(it, 150, 150) else if (big) card(it, 108, 132) else tile(it)) }
+        content.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) })
     }
 
-    override fun onSaveInstanceState(out: Bundle) {
-        super.onSaveInstanceState(out)
-        out.putIntArray("board", board)
-        out.putInt("score", score)
-    }
+    private fun build() {
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(20)) }
+        content.addView(LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(14), dp(10), 0)
+            addView(label("Games", 26f).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_gift)
+                scaleType = ImageView.ScaleType.CENTER
+                contentDescription = "Earn coins"
+                setOnClickListener { startActivity(Intent(context, CoinsActivity::class.java)) }
+            }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        })
+        section("Recently Played", Games.recent(this))
+        section("Recommend", Games.recommended, big = true)
+        section("New Games", Games.newOnes, wide = true)
+        // A big ad between the rows.
+        (adHolder?.getChildAt(0) as? com.google.android.gms.ads.AdView)?.destroy()
+        val ad = FrameLayout(this)
+        adHolder = ad
+        content.addView(ad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18); gravity = Gravity.CENTER_HORIZONTAL })
+        ad.post { Ads.banner(this, ad, AdSize.MEDIUM_RECTANGLE) }
+        section("Arcade", Games.inCategory("Arcade"))
+        section("Puzzle", Games.inCategory("Puzzle"))
+        section("Classic", Games.inCategory("Classic"))
+        section("Casual", Games.inCategory("Casual"))
 
-    private fun restart() {
-        board = IntArray(16)
-        score = 0
-        spawn()
-        spawn()
-        draw()
-    }
-
-    private fun spawn() {
-        val free = board.indices.filter { board[it] == 0 }
-        if (free.isNotEmpty()) board[free.random()] = if (Random.nextInt(10) == 0) 4 else 2
-    }
-
-    private fun move(direction: Int) {
-        val (next, gained) = Logic.slide(board, direction)
-        if (next.contentEquals(board)) return
-        board = next
-        score += gained
-        spawn()
-        draw()
-    }
-
-    private fun draw() {
-        cells.forEachIndexed { i, cell ->
-            cell.text = if (board[i] == 0) "" else board[i].toString()
-            cell.background = rounded(if (board[i] == 0) CARD else blend(board[i]), 10)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
+        if (!Prefs(this).on("games")) {
+            page.addView(note("Games band hain. Me → Settings se chalu karo."), LinearLayout.LayoutParams(-1, 0, 1f))
+        } else {
+            page.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(content) },
+                LinearLayout.LayoutParams(-1, 0, 1f))
         }
-        val over = (0..3).all { Logic.slide(board, it).first.contentEquals(board) }
-        status?.text = if (over) "Game over. Score $score" else "Score $score"
+        page.addView(bottomBar(2))
+        themed(page)
     }
 
-    private fun blend(value: Int): Int {
-        val level = Integer.numberOfTrailingZeros(value).coerceAtMost(11)
-        return android.animation.ArgbEvaluator().evaluate(level / 11f, CARD, ACCENT) as Int
+    override fun onResume() {
+        super.onResume()
+        build()
+        Ads.afterGame(this)
     }
 }

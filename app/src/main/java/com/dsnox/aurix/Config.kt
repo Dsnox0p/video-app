@@ -8,6 +8,7 @@ object Config {
     const val AD_FREE_PRICE = 50
     const val AD_FREE_MINUTES = 30
     const val INTERSTITIAL_GAP_MS = 3 * 60_000L
+    const val GAME_AD_GAP_MS = 90_000L
 
     const val APP_OPEN_GAP_MS = 30 * 60_000L
     const val APP_OPEN_MIN_AWAY_MS = 30_000L

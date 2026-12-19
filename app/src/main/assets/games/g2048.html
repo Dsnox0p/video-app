@@ -1,0 +1,12 @@
+<!doctype html><html data-game="g2048"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>2048</title><link rel="stylesheet" href="common.css"><style>#grid{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);width:min(92vw,62vh);aspect-ratio:1;display:grid;grid-template:repeat(4,1fr)/repeat(4,1fr);gap:2.4%;background:#1c232c;padding:2.4%;border-radius:14px}.t{border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:clamp(20px,8vw,40px);background:#2a323c}</style></head><body><div id="grid"></div><script src="common.js"></script><script>const grid=document.getElementById('grid');let g,score;
+const C={2:'#3b4a59',4:'#3f5f6e',8:'#e08a3c',16:'#e0703c',32:'#e0563c',64:'#e03c3c',128:'#c9a227',256:'#a8b82a',512:'#7ab82a',1024:'#2ab87a',2048:'#27d37a'};
+function start(){g=Array(16).fill(0);score=0;add();add();draw();Nova.score(0)}
+function add(){const e=[];g.forEach((v,i)=>v||e.push(i));if(e.length)g[e[Nova.rand(e.length)]]=Math.random()<.9?2:4}
+function draw(){grid.innerHTML='';g.forEach(v=>{const d=document.createElement('div');d.className='t';if(v){d.textContent=v;d.style.background=C[v]||'#27d37a';d.style.color=v<8?'#dfe6ee':'#fff'}grid.appendChild(d)})}
+function line(a){const f=a.filter(x=>x);let s=0;for(let i=0;i<f.length-1;i++)if(f[i]==f[i+1]){f[i]*=2;s+=f[i];f.splice(i+1,1)}while(f.length<4)f.push(0);return[f,s]}
+function move(d){let moved=false,gain=0;const n=g.slice();
+ for(let k=0;k<4;k++){const idx=[0,1,2,3].map(j=>d<2?k*4+j:j*4+k);if(d==1||d==3)idx.reverse();const[r,s]=line(idx.map(i=>g[i]));gain+=s;idx.forEach((i,j)=>{if(n[i]!=r[j])moved=true;n[i]=r[j]})}
+ if(!moved)return;g=n;score+=gain;add();draw();Nova.score(score);if(!can())Nova.over(score)}
+function can(){if(g.includes(0))return true;for(let i=0;i<16;i++){const x=i%4,y=i/4|0;if(x<3&&g[i]==g[i+1])return true;if(y<3&&g[i]==g[i+4])return true}return false}
+Nova.restart=start;Nova.swipe(d=>move('lrud'.indexOf(d)));start();
+</script></body></html>

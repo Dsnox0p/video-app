@@ -1,0 +1,21 @@
+<!doctype html><html data-game="cricket"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Cricket Tap</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById('c'),x=c.getContext('2d'),W=360,H=540,ZONE=440;Nova.size(c,W,H);
+let by,bx,sp,runs,out,state,text,raf,balls;
+function start(){runs=0;out=0;balls=0;Nova.score(0);Nova.mid('Wickets 0/3');cancelAnimationFrame(raf);bowl();loop()}
+function bowl(){bx=W/2+(Nova.rand(3)-1)*30;by=40;sp=4+Math.min(5,balls*.18)+Math.random()*1.5;state='fly';text=''}
+function loop(){step();draw();raf=requestAnimationFrame(loop)}
+function step(){if(state=='fly'){by+=sp;if(by>ZONE+60){wicket('Bowled!')}}
+ else if(state=='res'){if(--wait<=0){if(out>=3)return end();bowl()}}}
+let wait=0;
+function wicket(t){state='res';out++;text=t;wait=55;Nova.mid('Wickets '+out+'/3')}
+function hit(){if(state!='fly')return;balls++;const d=Math.abs(by-ZONE);
+ if(by<ZONE-110)return wicket('Too early!');
+ let r=d<10?6:d<24?4:d<42?2:1;runs+=r;Nova.score(runs);state='res';wait=45;text=r==6?'SIX!':r==4?'FOUR!':r+(r==1?' run':' runs')}
+function end(){cancelAnimationFrame(raf);draw();Nova.over(runs)}
+function draw(){x.fillStyle='#2f7d3a';x.fillRect(0,0,W,H);x.fillStyle='#c9a66b';x.fillRect(W/2-45,0,90,H);
+ x.strokeStyle='#fff8';x.lineWidth=2;x.strokeRect(W/2-45,ZONE-12,90,24);x.fillStyle='#fff';x.fillRect(W/2-14,ZONE+26,28,6);
+ x.fillStyle='#8a5a2b';x.fillRect(W/2-5,ZONE+30,10,50);
+ if(state=='fly'){x.fillStyle='#e11d48';x.beginPath();x.arc(bx,by,9,0,7);x.fill()}
+ x.fillStyle='#fff';x.font='bold 30px system-ui';x.textAlign='center';x.fillText(text,W/2,200);x.font='14px system-ui';x.fillText('Tap when the ball reaches the box',W/2,H-14);x.textAlign='left'}
+c.addEventListener('pointerdown',hit);addEventListener('keydown',e=>{if(e.key==' ')hit()});
+Nova.restart=start;start();
+</script></body></html>

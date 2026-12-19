@@ -1,0 +1,13 @@
+<!doctype html><html data-game="tictactoe"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Tic Tac Toe</title><link rel="stylesheet" href="common.css"><style>#b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88vw,56vh);aspect-ratio:1;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);gap:8px}.q{background:#1f2933;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:clamp(40px,18vw,80px);font-weight:800}</style></head><body><div id="b"></div><script src="common.js"></script><script>const B=document.getElementById('b');let s,done,wins=0,played=0;const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function win(p){return L.some(l=>l.every(i=>s[i]==p))}
+function start(){s=Array(9).fill('');done=false;draw()}
+function draw(){B.innerHTML='';s.forEach((v,i)=>{const d=document.createElement('div');d.className='q';d.textContent=v;d.style.color=v=='X'?'#27d37a':'#ff7b7b';d.onclick=()=>tap(i);B.appendChild(d)});Nova.score(wins*10);Nova.mid('You X  ·  Phone O')}
+function finish(t){done=true;played++;if(t=='X')wins++;Nova.score(wins*10);setTimeout(()=>Nova.show(t=='X'?'You win!':t=='O'?'Phone wins':'Draw','Wins this session: '+wins+' of '+played,'Next round'),500);
+ try{if(window.NovaGame)NovaGame.over(Nova.id,wins*10)}catch(e){}}
+function best(){const e=s.map((v,i)=>v?-1:i).filter(i=>i>=0);
+ for(const p of['O','X'])for(const i of e){s[i]=p;const w=win(p);s[i]='';if(w)return i}
+ if(!s[4])return 4;return e[Nova.rand(e.length)]}
+function tap(i){if(done||s[i])return;s[i]='X';draw();if(win('X'))return finish('X');if(!s.includes(''))return finish('-');
+ const m=Math.random()<.2?s.map((v,k)=>v?-1:k).filter(k=>k>=0)[0]:best();s[m]='O';draw();if(win('O'))return finish('O');if(!s.includes(''))finish('-')}
+Nova.restart=start;start();
+</script></body></html>

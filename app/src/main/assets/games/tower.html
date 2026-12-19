@@ -1,0 +1,13 @@
+<!doctype html><html data-game="tower"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Tower Stack</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById('c'),x=c.getContext('2d'),W=360,H=540,BH=24;Nova.size(c,W,H);
+let stack,cur,dir,sp,alive,raf,score;
+function start(){stack=[{x:100,w:160}];cur={x:0,w:160};dir=1;sp=2.6;alive=true;score=0;Nova.score(0);cancelAnimationFrame(raf);loop()}
+function loop(){cur.x+=dir*sp;if(cur.x<0){cur.x=0;dir=1}if(cur.x+cur.w>W){cur.x=W-cur.w;dir=-1}draw();if(alive)raf=requestAnimationFrame(loop)}
+function drop(){if(!alive)return;const t=stack[stack.length-1];const l=Math.max(cur.x,t.x),r=Math.min(cur.x+cur.w,t.x+t.w);const w=r-l;
+ if(w<=2){alive=false;draw();return Nova.over(score)}
+ stack.push({x:l,w:w});score++;Nova.score(score);cur={x:dir>0?0:W-w,w:w};sp=Math.min(7,2.6+score*.18)}
+function draw(){x.fillStyle='#10161d';x.fillRect(0,0,W,H);const n=stack.length;
+ stack.forEach((b,i)=>{x.fillStyle='hsl('+(i*22%360)+',65%,55%)';x.fillRect(b.x,380+(n-1-i)*BH,b.w,BH-2)});
+ x.fillStyle='hsl('+(n*22%360)+',65%,62%)';x.fillRect(cur.x,380-BH,cur.w,BH-2)}
+c.addEventListener('pointerdown',drop);addEventListener('keydown',e=>{if(e.key==' ')drop()});
+Nova.restart=start;start();
+</script></body></html>

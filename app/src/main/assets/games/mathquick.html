@@ -1,0 +1,7 @@
+<!doctype html><html data-game="mathquick"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Math Quick</title><link rel="stylesheet" href="common.css"><style>#q{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-size:52px;font-weight:800;white-space:nowrap}#o{position:absolute;left:50%;top:48%;transform:translateX(-50%);width:min(88vw,420px);display:grid;grid-template-columns:1fr 1fr;gap:14px}#o button{background:#1f2933;color:#fff;border:2px solid #2d3b49;border-radius:14px;padding:22px 0;font:700 28px system-ui}</style></head><body><div id="q"></div><div id="o"></div><script src="common.js"></script><script>const Q=document.getElementById('q'),O=document.getElementById('o');let score,ans,run;
+function start(){score=0;run=true;Nova.score(0);Nova.countdown(30,()=>{run=false;Nova.over(score)});ask()}
+function ask(){const a=2+Nova.rand(11+Math.min(10,score/30|0)),b=2+Nova.rand(11),op=['+','-','×'][Nova.rand(3)];
+ ans=op=='+'?a+b:op=='-'?a-b:a*b;Q.textContent=a+' '+op+' '+b+' = ?';const opts=new Set([ans]);while(opts.size<4)opts.add(ans+Nova.rand(15)-7);
+ O.innerHTML='';[...opts].sort(()=>Math.random()-.5).forEach(v=>{const bt=document.createElement('button');bt.textContent=v;bt.onclick=()=>{if(!run)return;if(v==ans){score+=10;Nova.score(score);ask()}else{score=Math.max(0,score-5);Nova.score(score);bt.style.borderColor='#ef4444'}};O.appendChild(bt)})}
+Nova.restart=start;start();
+</script></body></html>

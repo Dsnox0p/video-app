@@ -132,6 +132,6 @@ class MeActivity : ComponentActivity() {
             addView(ad)
             addView(bottomBar(3))
         })
-        Ads.banner(this, ad)
+        Ads.banner(this, ad, com.google.android.gms.ads.AdSize.MEDIUM_RECTANGLE)
     }
 }
