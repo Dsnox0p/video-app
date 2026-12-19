@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.uid == 'aXdPIWhGwPYXXA3M7Risfs7TQW63'; }
+
+    // Links, update notice: everyone can read, only the admin can change.
+    match /config/{doc} {
+      allow read: if true;
+      allow write: if admin();
+    }
+
+    // One record per app install (anonymous ID). Nobody else can read it.
+    match /users/{uid} {
+      allow read: if admin() || (signedIn() && request.auth.uid == uid);
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['created','lastSeen','version','lang','ads','code','refBy'])
+        && (resource == null || request.resource.data.ads >= resource.data.ads)
+        && request.resource.data.ads <= 100000;
+      allow delete: if admin();
+    }
+
+    // Invite codes: made once by their owner, never changed.
+    match /codes/{code} {
+      allow read: if signedIn();
+      allow create: if signedIn() && code.size() == 8
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(['owner','created']);
+      allow update, delete: if admin();
+    }
+
+    // One use per install. The owner of the code can count their friends.
+    match /redeems/{joiner} {
+      allow read: if admin() || (signedIn() && (request.auth.uid == joiner || resource.data.owner == request.auth.uid));
+      allow create: if signedIn() && request.auth.uid == joiner
+        && request.resource.data.keys().hasOnly(['code','owner','at'])
+        && request.resource.data.owner != request.auth.uid
+        && exists(/databases/$(database)/documents/codes/$(request.resource.data.code))
+        && get(/databases/$(database)/documents/codes/$(request.resource.data.code)).data.owner == request.resource.data.owner;
+      allow delete: if admin();
+    }
+  }
+}

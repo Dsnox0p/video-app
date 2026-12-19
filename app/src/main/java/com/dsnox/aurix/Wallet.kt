@@ -88,6 +88,16 @@ class Wallet(context: Context) {
         return true
     }
 
+    /** Adds ad-free time that was earned (not bought), e.g. from invites. */
+    @Synchronized fun grantAdFree(ms: Long) {
+        if (ms <= 0) return
+        val length = adFreeLeft() + ms
+        val data = load()
+        data.put("until", System.currentTimeMillis() + length)
+            .put("start", SystemClock.elapsedRealtime()).put("length", length)
+        save(data)
+    }
+
     fun adFreeLeft(): Long {
         val data = load()
         return Logic.adFreeLeft(System.currentTimeMillis(), SystemClock.elapsedRealtime(),

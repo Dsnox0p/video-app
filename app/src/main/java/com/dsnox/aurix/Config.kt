@@ -16,7 +16,14 @@ object Config {
     const val SHARE_LINK = "https://github.com/Dsnox0p/video-app/releases"
 
     /** Turns on when the invite server is connected. Until then no invite rewards can be given. */
-    const val INVITES_LIVE = false
+    const val INVITES_LIVE = true
+
+    /** Public Firebase web keys (they only name the project; the data is protected by the Firestore rules). */
+    const val FIREBASE_API_KEY = "AIzaSyBBFpMBnj1tpucDmonrBaaapFTcFUXUXj0"
+    const val FIREBASE_PROJECT = "nova-player-9dcaa"
+
+    /** Invite codes work only in the first days after installing. This is checked on the phone only. */
+    const val NEW_USER_DAYS = 7L
 
     /** Fill these in to switch the buttons on About Us on. An empty link shows "not set yet". */
     const val TELEGRAM_URL = ""

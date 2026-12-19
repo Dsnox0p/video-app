@@ -166,6 +166,7 @@ class MainActivity : ComponentActivity() {
         if (shownTheme != Themes.current.id) return recreate()
         refresh()
         Ads.afterVideo(this)
+        window.decorView.postDelayed({ Remote.announce(this) }, 1500)
     }
 
     private fun granted() = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

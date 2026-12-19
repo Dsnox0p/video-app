@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.widget.FrameLayout
 import android.widget.Toast
 import com.google.android.gms.ads.AdError
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -54,7 +55,12 @@ object Ads {
         appOpenShown = now
         lastShown = now // do not follow it with an interstitial
         opening = null
+        ad.fullScreenContentCallback = counter(activity)
         ad.show(activity)
+    }
+
+    private fun counter(activity: Activity) = object : FullScreenContentCallback() {
+        override fun onAdImpression() = Backend.adShown(activity)
     }
 
     /**
@@ -106,6 +112,9 @@ object Ads {
             val view = AdView(activity)
             view.setAdSize(AdSize.BANNER)
             view.adUnitId = BuildConfig.BANNER_ID
+            view.adListener = object : AdListener() {
+                override fun onAdImpression() = Backend.adShown(activity)
+            }
             holder.addView(view, FrameLayout.LayoutParams(-2, -2, android.view.Gravity.CENTER))
             view.loadAd(request())
         }
@@ -119,6 +128,7 @@ object Ads {
             videoWatched = false
             interstitial = null
             lastShown = SystemClock.elapsedRealtime()
+            ad.fullScreenContentCallback = counter(activity)
             ad.show(activity)
         } else if (ad == null) {
             InterstitialAd.load(activity.applicationContext, BuildConfig.INTERSTITIAL_ID, request(),
@@ -148,6 +158,8 @@ object Ads {
                 }
                 var claimed = false
                 ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                    override fun onAdImpression() = Backend.adShown(activity)
+
                     override fun onAdDismissedFullScreenContent() {
                         loadingRewarded = false
                         done()

@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Nova Player admin</title>
+<style>
+:root{--bg:#0b0d0c;--card:#151917;--line:#242a27;--text:#eef2ef;--mute:#8d9a93;--green:#27d37a;--red:#ff6b6b;--gold:#f2c14e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,sans-serif;padding:16px;max-width:900px;margin-inline:auto}
+h1{font-size:22px;margin:4px 0 2px}h2{font-size:16px;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr)}}
+.stat{background:#101312;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat b{display:block;font-size:26px;color:var(--green)}.stat span{color:var(--mute);font-size:12px}
+label{display:block;font-size:12px;color:var(--mute);margin:10px 0 4px}
+input,textarea{width:100%;background:#0e1110;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit}
+textarea{min-height:70px}
+button{background:var(--green);color:#03170c;border:0;border-radius:10px;padding:11px 16px;font:600 14px system-ui;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.bad{background:transparent;color:var(--red);border:1px solid var(--red);padding:5px 10px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.note{font-size:12px;color:var(--mute);margin-top:8px}.ok{color:var(--green)}.err{color:var(--red)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mute);font-weight:500}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mute);margin-right:6px}.dot.on{background:var(--green)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<h1>Nova Player admin</h1>
+<p class="sub">Only the admin account can read or change this data.</p>
+
+<div id="login" class="card">
+  <h2>Sign in</h2>
+  <label for="email">Email</label><input id="email" type="email" autocomplete="username">
+  <label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password">
+  <div class="row"><button id="signin">Sign in</button></div>
+  <p id="loginMsg" class="note"></p>
+</div>
+
+<div id="app" class="hide">
+  <div class="row" style="margin:0 0 12px"><button id="reload" class="ghost">Refresh</button><button id="signout" class="ghost">Sign out</button><span id="updated" class="note"></span></div>
+
+  <div class="card"><h2>Users</h2>
+    <div class="grid">
+      <div class="stat"><b id="sTotal">–</b><span>Total users</span></div>
+      <div class="stat"><b id="sOnline">–</b><span>Online now (last 15 min)</span></div>
+      <div class="stat"><b id="sToday">–</b><span>Active in last 24 hours</span></div>
+      <div class="stat"><b id="sNew">–</b><span>New in last 24 hours</span></div>
+      <div class="stat"><b id="sAds">–</b><span>Ads shown (total)</span></div>
+      <div class="stat"><b id="sRef">–</b><span>Invites used</span></div>
+    </div>
+    <p class="note">A user is one app install. Reinstalling makes a new user. Ads are counted by each phone and may be a little behind.</p>
+  </div>
+
+  <div class="card"><h2>Links in the app</h2>
+    <label for="telegram">Telegram</label><input id="telegram" inputmode="url" placeholder="https://t.me/...">
+    <label for="youtube">YouTube channel</label><input id="youtube" inputmode="url" placeholder="https://youtube.com/@...">
+    <label for="instagram">Instagram</label><input id="instagram" inputmode="url" placeholder="https://instagram.com/...">
+    <label for="donate">Donate</label><input id="donate" inputmode="url" placeholder="https://...">
+    <label for="website">Website</label><input id="website" inputmode="url" placeholder="https://...">
+    <label for="shareLink">Download link used when users share the app</label><input id="shareLink" inputmode="url" placeholder="https://...">
+    <div class="row"><button id="saveLinks">Save links</button><span id="linksMsg" class="note"></span></div>
+    <p class="note">Leave a box empty to use the link built into the app. Only https:// or http:// links work.</p>
+  </div>
+
+  <div class="card"><h2>Update and message</h2>
+    <label for="updateVersion">Newest version number (the app's build number, e.g. 29)</label><input id="updateVersion" inputmode="numeric">
+    <label for="updateUrl">Where to download it</label><input id="updateUrl" inputmode="url" placeholder="https://...">
+    <label for="updateMessage">What is new</label><textarea id="updateMessage"></textarea>
+    <label><input id="updateForce" type="checkbox" style="width:auto"> Force update (users cannot skip it)</label>
+    <label for="notice">Message for all users (shown once per change)</label><textarea id="notice"></textarea>
+    <div class="row"><button id="saveUpdate">Save</button><span id="updateMsg" class="note"></span></div>
+    <p class="note">Users see the update box only when the number above is higher than their app's number. Empty the box to stop showing a message.</p>
+  </div>
+
+  <div class="card"><h2>Latest users</h2>
+    <div class="scroll"><table><thead><tr><th>User</th><th>Seen</th><th>App</th><th>Lang</th><th>Ads</th><th>Code</th><th>Joined by</th></tr></thead><tbody id="users"></tbody></table></div>
+  </div>
+
+  <div class="card"><h2>Latest invites</h2>
+    <div class="scroll"><table><thead><tr><th>When</th><th>Code</th><th>Friend</th><th></th></tr></thead><tbody id="redeems"></tbody></table></div>
+    <p class="note">Removing an invite lowers the friend count of that code. VIP days that were already given stay with the user.</p>
+  </div>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore, doc, getDoc, setDoc, deleteDoc, collection, query, where, orderBy, limit, getDocs,
+  getCountFromServer, getAggregateFromServer, sum, Timestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyBBFpMBnj1tpucDmonrBaaapFTcFUXUXj0",
+  authDomain: "nova-player-9dcaa.firebaseapp.com",
+  projectId: "nova-player-9dcaa",
+  storageBucket: "nova-player-9dcaa.firebasestorage.app",
+  messagingSenderId: "188257844091",
+  appId: "1:188257844091:web:f281d46a6c3544df465bde"
+});
+const auth = getAuth(app), db = getFirestore(app);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = n => Number(n).toLocaleString();
+const ago = ts => {
+  if (!ts) return "–";
+  const m = Math.round((Date.now() - ts.toMillis()) / 60000);
+  return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago";
+};
+const say = (id, text, bad) => { const e = $(id); e.textContent = text; e.className = "note " + (bad ? "err" : "ok"); };
+const users = collection(db, "users");
+const links = ["telegram", "youtube", "instagram", "donate", "website", "shareLink"];
+
+$("signin").onclick = async () => {
+  say("loginMsg", "Signing in…");
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("pass").value); }
+  catch (e) { say("loginMsg", "Wrong email or password.", true); }
+};
+$("signout").onclick = () => signOut(auth);
+$("reload").onclick = () => load();
+onAuthStateChanged(auth, user => {
+  $("login").classList.toggle("hide", !!user);
+  $("app").classList.toggle("hide", !user);
+  if (user) load();
+});
+
+async function stats() {
+  const now = Date.now(), since = m => Timestamp.fromMillis(now - m * 60000);
+  const count = q => getCountFromServer(q).then(s => s.data().count);
+  const [total, online, today, fresh, ads, ref] = await Promise.all([
+    count(users),
+    count(query(users, where("lastSeen", ">=", since(15)))),
+    count(query(users, where("lastSeen", ">=", since(1440)))),
+    count(query(users, where("created", ">=", since(1440)))),
+    getAggregateFromServer(users, {n: sum("ads")}).then(s => s.data().n),
+    count(collection(db, "redeems"))
+  ]);
+  $("sTotal").textContent = fmt(total); $("sOnline").textContent = fmt(online);
+  $("sToday").textContent = fmt(today); $("sNew").textContent = fmt(fresh);
+  $("sAds").textContent = fmt(ads); $("sRef").textContent = fmt(ref);
+}
+
+async function lists() {
+  const u = await getDocs(query(users, orderBy("lastSeen", "desc"), limit(50)));
+  $("users").innerHTML = u.docs.map(d => {
+    const x = d.data(), on = x.lastSeen && Date.now() - x.lastSeen.toMillis() < 15 * 60000;
+    return `<tr><td><span class="dot ${on ? "on" : ""}"></span>${esc(d.id.slice(0, 8))}</td><td>${esc(ago(x.lastSeen))}</td><td>${esc(x.version)}</td><td>${esc(x.lang)}</td><td>${esc(x.ads)}</td><td>${esc(x.code)}</td><td>${esc(x.refBy)}</td></tr>`;
+  }).join("") || `<tr><td colspan="7">No users yet.</td></tr>`;
+  const r = await getDocs(query(collection(db, "redeems"), orderBy("at", "desc"), limit(50)));
+  $("redeems").innerHTML = r.docs.map(d => {
+    const x = d.data();
+    return `<tr><td>${esc(ago(x.at))}</td><td>${esc(x.code)}</td><td>${esc(d.id.slice(0, 8))}</td><td><button class="bad" data-id="${esc(d.id)}">Remove</button></td></tr>`;
+  }).join("") || `<tr><td colspan="4">No invites yet.</td></tr>`;
+  document.querySelectorAll("#redeems button").forEach(b => b.onclick = async () => {
+    if (!confirm("Remove this invite?")) return;
+    await deleteDoc(doc(db, "redeems", b.dataset.id)); load();
+  });
+}
+
+async function settings() {
+  const s = await getDoc(doc(db, "config", "app")), x = s.exists() ? s.data() : {};
+  for (const k of links) $(k).value = x[k] || "";
+  $("updateVersion").value = x.updateVersion ?? ""; $("updateUrl").value = x.updateUrl || "";
+  $("updateMessage").value = x.updateMessage || ""; $("updateForce").checked = !!x.updateForce;
+  $("notice").value = x.notice || "";
+}
+
+async function load() {
+  try {
+    await Promise.all([stats(), lists(), settings()]);
+    $("updated").textContent = "Updated " + new Date().toLocaleTimeString();
+  } catch (e) {
+    $("updated").textContent = "Could not load: " + (e.code || e.message);
+  }
+}
+
+const web = v => !v || /^https?:\/\//i.test(v);
+$("saveLinks").onclick = async () => {
+  const data = {};
+  for (const k of links) { data[k] = $(k).value.trim(); if (!web(data[k])) return say("linksMsg", k + " must start with https://", true); }
+  try { await setDoc(doc(db, "config", "app"), data, {merge: true}); say("linksMsg", "Saved. Apps pick it up within about 30 minutes."); }
+  catch (e) { say("linksMsg", "Not saved: " + (e.code || e.message), true); }
+};
+$("saveUpdate").onclick = async () => {
+  const v = $("updateVersion").value.trim(), url = $("updateUrl").value.trim();
+  if (v && !/^\d+$/.test(v)) return say("updateMsg", "Version must be a number.", true);
+  if (v && !/^https?:\/\//i.test(url)) return say("updateMsg", "Add the download link (https://...).", true);
+  const data = {updateVersion: v ? Number(v) : 0, updateUrl: url, updateMessage: $("updateMessage").value.trim(),
+    updateForce: $("updateForce").checked, notice: $("notice").value.trim()};
+  try { await setDoc(doc(db, "config", "app"), data, {merge: true}); say("updateMsg", "Saved. Apps pick it up within about 30 minutes."); }
+  catch (e) { say("updateMsg", "Not saved: " + (e.code || e.message), true); }
+};
+</script>
+</body>
+</html>

@@ -28,6 +28,9 @@ class InviteActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         build()
+        if (Backend.enabled) Backend.background {
+            if (Backend.syncNow(this)) runOnUiThread { if (!isDestroyed) build() }
+        }
     }
 
     private fun goldBackground(radius: Int) = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -121,7 +124,7 @@ class InviteActivity : ComponentActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = goldBackground(30)
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(0, dp(12), 0, dp(12))
             contentDescription = "Share to friends"
             addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER
@@ -136,10 +139,10 @@ class InviteActivity : ComponentActivity() {
             })
             addView(label("1 friend = 1 day VIP", 13f, Color.parseColor("#6B4A12")))
             setOnClickListener {
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invite.shareText(code))
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Invite.shareText(code, Remote.shareLink(this)))
                 startActivity(Intent.createChooser(send, "Share to Friends"))
             }
-        }, LinearLayout.LayoutParams(-1, dp(68)).apply { topMargin = dp(18) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
 
         content.addView(LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -245,13 +248,24 @@ class InviteActivity : ComponentActivity() {
     }
 
     private fun enter(typed: String, own: String) {
+        val installed = packageManager.getPackageInfo(packageName, 0).firstInstallTime
         when {
             !Invite.isCode(typed) -> message("A code has 8 letters and numbers")
             typed == own -> message("You cannot use your own code")
-            !Config.INVITES_LIVE -> android.app.AlertDialog.Builder(this).setTitle("Not connected yet")
-                .setMessage("Invite rewards need the Nova Player server, which is not connected in this version. " +
-                    "Your code stays the same. Share it now; rewards start once the server is on.")
-                .setPositiveButton("OK", null).show()
+            System.currentTimeMillis() - installed > Config.NEW_USER_DAYS * 24 * 60 * 60_000L ->
+                message("Codes work only in the first ${Config.NEW_USER_DAYS} days after installing the app")
+            else -> {
+                message("Checking the code…")
+                Backend.background {
+                    val (ok, text) = Backend.redeem(this, typed)
+                    runOnUiThread {
+                        if (isDestroyed) return@runOnUiThread
+                        android.app.AlertDialog.Builder(this).setTitle(if (ok) "VIP added" else "Code not used")
+                            .setMessage(text).setPositiveButton("OK", null).show()
+                        build()
+                    }
+                }
+            }
         }
     }
 }

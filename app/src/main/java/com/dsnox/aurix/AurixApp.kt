@@ -25,7 +25,19 @@ class AurixApp : Application(), ImageLoaderFactory {
         private var leftAt = 0L
         private var rotating = false
 
+        private val handler = Handler(Looper.getMainLooper())
+        private val beat = object : Runnable {
+            override fun run() {
+                Backend.beat(this@AurixApp)
+                handler.postDelayed(this, 10 * 60_000L)
+            }
+        }
+
         override fun onActivityStarted(activity: Activity) {
+            if (visible == 0 && !rotating) {
+                handler.removeCallbacks(beat)
+                handler.post(beat)
+            }
             if (visible++ > 0 || rotating) return
             val main = activity is MainActivity || activity is MusicActivity ||
                 activity is GameActivity || activity is MeActivity
@@ -40,7 +52,10 @@ class AurixApp : Application(), ImageLoaderFactory {
 
         override fun onActivityStopped(activity: Activity) {
             rotating = activity.isChangingConfigurations
-            if (--visible == 0 && !rotating) leftAt = SystemClock.elapsedRealtime()
+            if (--visible == 0 && !rotating) {
+                leftAt = SystemClock.elapsedRealtime()
+                handler.removeCallbacks(beat)
+            }
         }
 
         override fun onActivityCreated(activity: Activity, state: Bundle?) {}

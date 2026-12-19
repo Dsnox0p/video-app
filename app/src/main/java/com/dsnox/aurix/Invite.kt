@@ -29,9 +29,14 @@ object Invite {
         return prefs.getString("code", null) ?: newCode().also { prefs.edit().putString("code", it).apply() }
     }
 
+    /** Forget this phone's code so that a new one is made (used when the server says it is taken). */
+    fun reset(context: Context) {
+        context.getSharedPreferences("invite", Context.MODE_PRIVATE).edit().remove("code").commit()
+    }
+
     fun friends(context: Context) = context.getSharedPreferences("invite", Context.MODE_PRIVATE).getInt("friends", 0)
 
-    fun shareText(code: String) = "Nova Player is a free video and music player with a private folder.\n" +
+    fun shareText(code: String, link: String = Config.SHARE_LINK) = "Nova Player is a free video and music player with a private folder.\n" +
         "Join with my invite code $code: you get $JOINER_HOURS hours of free ad-free VIP, and I get 1 day.\n" +
-        "Download: ${Config.SHARE_LINK}"
+        "Download: $link"
 }
