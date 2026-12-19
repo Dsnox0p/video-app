@@ -3,7 +3,9 @@ package com.dsnox.aurix
 import android.Manifest
 import android.app.Activity
 import android.content.ContentValues
+import android.content.ComponentName
 import android.content.Intent
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -286,6 +288,44 @@ class DeviceTest {
         Games.all.forEach { game ->
             val file = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("games/${game.id}.html")
             assertTrue(file.bufferedReader().use { it.readText() }.contains("data-game=\"${game.id}\""))
+        }
+    }
+
+    @Test(timeout = 120_000) fun nowPlayingScreensOpen() {
+        val uri = clip().toString()
+        val token = androidx.media3.session.SessionToken(context, ComponentName(context, MusicService::class.java))
+        val future = androidx.media3.session.MediaController.Builder(context, token)
+            .setApplicationLooper(Looper.getMainLooper()).buildAsync()
+        val c = future.get(30, java.util.concurrent.TimeUnit.SECONDS)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val items = listOf("First song", "Second song", "Third song").map { name ->
+                androidx.media3.common.MediaItem.Builder().setMediaId(uri).setUri(uri).setMediaMetadata(
+                    androidx.media3.common.MediaMetadata.Builder().setTitle(name).setArtist("Nova artist").build()).build()
+            }
+            c.setMediaItems(items)
+            c.prepare()
+            c.play()
+        }
+        try {
+            ActivityScenario.launch(NowPlayingActivity::class.java).use { scenario ->
+                Thread.sleep(2500)
+                logScreen("np-main")
+                scenario.onActivity { it.equalizerSheet() }
+                Thread.sleep(800)
+                logScreen("np-eq")
+                scenario.onActivity { it.queueSheet() }
+                Thread.sleep(800)
+                logScreen("np-queue")
+                scenario.onActivity { it.menuSheet() }
+                Thread.sleep(800)
+                logScreen("np-menu")
+                scenario.onActivity { it.themeSheet() }
+                Thread.sleep(800)
+                logScreen("np-themes")
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { c.stop(); c.clearMediaItems() }
+            androidx.media3.session.MediaController.releaseFuture(future)
         }
     }
 

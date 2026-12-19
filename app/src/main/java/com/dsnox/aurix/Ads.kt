@@ -169,7 +169,12 @@ object Ads {
     }
 
     /** Coins are added only when the SDK reports that the reward was earned. */
-    fun watchForCoins(activity: Activity, done: () -> Unit) {
+    fun watchForCoins(activity: Activity, done: () -> Unit) = rewarded(activity, true, {}, done)
+
+    /** Shows a rewarded ad; [earned] runs only if the ad was watched to the end (used to unlock player themes). */
+    fun watchToUnlock(activity: Activity, earned: () -> Unit) = rewarded(activity, false, earned) {}
+
+    private fun rewarded(activity: Activity, coins: Boolean, earned: () -> Unit, done: () -> Unit) {
         if (loadingRewarded) return
         loadingRewarded = true
         toast(activity, "Ad load ho raha hai…")
@@ -200,8 +205,11 @@ object Ads {
                 ad.show(activity) {
                     if (!claimed) {
                         claimed = true
-                        Wallet(activity).reward()
-                        toast(activity, "+${Config.REWARD_COINS} coins")
+                        if (coins) {
+                            Wallet(activity).reward()
+                            toast(activity, "+${Config.REWARD_COINS} coins")
+                        }
+                        earned()
                     }
                 }
             }

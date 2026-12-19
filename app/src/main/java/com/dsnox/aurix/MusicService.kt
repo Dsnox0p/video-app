@@ -2,7 +2,16 @@ package com.dsnox.aurix
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.Context
+import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
+import android.media.audiofx.PresetReverb
+import android.media.audiofx.Virtualizer
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -16,7 +25,14 @@ import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 
+/** One equalizer slider: its pitch in Hz and its level in millibels. */
+class Band(val hz: Int, val level: Int)
+
+/** What the equalizer screen needs to draw itself. */
+class EqState(val on: Boolean, val bands: List<Band>, val presets: List<String>, val preset: Int, val min: Int, val max: Int)
+
 /** Keeps audio playing in the background and drives the notification and lock-screen controls. */
+@OptIn(UnstableApi::class)
 class MusicService : MediaSessionService() {
     private var session: MediaSession? = null
     private var equalizer: Equalizer? = null
@@ -28,7 +44,17 @@ class MusicService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this).build()
+        val factory = object : DefaultRenderersFactory(this) {
+            // The sound passes through a meter that feeds the music screen's spectrum.
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
+                                        enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(SpectrumProcessor()))
+                    .build()
+        }
+        val player = ExoPlayer.Builder(this, factory).build()
         player.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
         player.setHandleAudioBecomingNoisy(true)
@@ -42,7 +68,7 @@ class MusicService : MediaSessionService() {
                 item?.let { store.played(it.mediaId) }
             }
         })
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MusicActivity::class.java),
+        val open = PendingIntent.getActivity(this, 0, Intent(this, NowPlayingActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE)
         session = MediaSession.Builder(this, player).setSessionActivity(open).setCallback(object : MediaSession.Callback {
             override fun onAddMediaItems(
@@ -53,6 +79,7 @@ class MusicService : MediaSessionService() {
                     .map { it.buildUpon().setUri(it.mediaId).build() })
         }).build()
         instance = this
+        runCatching { applySaved() }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -64,27 +91,106 @@ class MusicService : MediaSessionService() {
         if (minutes > 0) handler.postDelayed(sleep, minutes * 60_000L)
     }
 
-    /** Preset names of the phone's equalizer, or an empty list if the phone does not offer one. */
-    fun presets(): List<String> = try {
+    // ---- Sound effects (equalizer, bass, surround, reverb) ----------------------------------------
+
+    private val fx by lazy { getSharedPreferences("effects", MODE_PRIVATE) }
+    private var bassBoost: BassBoost? = null
+    private var virtualizer: Virtualizer? = null
+    private var reverb: PresetReverb? = null
+
+    private fun sessionId() = (session!!.player as ExoPlayer).audioSessionId
+
+    private fun equalizer(): Equalizer = equalizer ?: Equalizer(0, sessionId()).also {
+        equalizer = it
+        val saved = fx.getString("levels", null)?.split(',')?.mapNotNull { v -> v.toIntOrNull() }
+        if (saved != null && saved.size == it.numberOfBands.toInt()) {
+            saved.forEachIndexed { i, v -> it.setBandLevel(i.toShort(), v.toShort()) }
+        }
+        it.enabled = fx.getBoolean("on", false)
+    }
+
+    /** Puts back what the listener chose last time. */
+    private fun applySaved() {
+        if (fx.getBoolean("on", false)) equalizer()
+        if (fx.getInt("bass", 0) > 0) setBass(fx.getInt("bass", 0))
+        if (fx.getInt("virtual", 0) > 0) setVirtual(fx.getInt("virtual", 0))
+        if (fx.getInt("reverb", 0) > 0) setReverb(fx.getInt("reverb", 0))
+    }
+
+    /** The equalizer's bands and presets, or null if this phone has no equalizer. */
+    fun eqState(): EqState? = try {
         val eq = equalizer()
-        (0 until eq.numberOfPresets).map { eq.getPresetName(it.toShort()) }
+        val range = eq.bandLevelRange
+        EqState(eq.enabled,
+            (0 until eq.numberOfBands.toInt()).map { Band(eq.getCenterFreq(it.toShort()) / 1000, eq.getBandLevel(it.toShort()).toInt()) },
+            (0 until eq.numberOfPresets.toInt()).map { eq.getPresetName(it.toShort()) },
+            fx.getInt("preset", -1), range[0].toInt(), range[1].toInt())
     } catch (e: RuntimeException) {
-        emptyList()
+        null
+    }
+
+    fun setEqOn(on: Boolean) {
+        try {
+            equalizer().enabled = on
+            fx.edit().putBoolean("on", on).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    fun setBand(index: Int, level: Int) {
+        try {
+            val eq = equalizer()
+            eq.setBandLevel(index.toShort(), level.toShort())
+            fx.edit().putInt("preset", -1).putString("levels", levels(eq)).apply()
+        } catch (_: RuntimeException) {
+        }
     }
 
     fun usePreset(index: Int) {
         try {
             val eq = equalizer()
-            if (index < 0) eq.enabled = false else {
-                eq.usePreset(index.toShort())
-                eq.enabled = true
-            }
+            eq.usePreset(index.toShort())
+            eq.enabled = true
+            fx.edit().putBoolean("on", true).putInt("preset", index).putString("levels", levels(eq)).apply()
         } catch (_: RuntimeException) {
         }
     }
 
-    private fun equalizer(): Equalizer = equalizer
-        ?: Equalizer(0, (session!!.player as ExoPlayer).audioSessionId).also { equalizer = it }
+    private fun levels(eq: Equalizer) = (0 until eq.numberOfBands.toInt()).joinToString(",") { eq.getBandLevel(it.toShort()).toString() }
+
+    fun bassLevel() = fx.getInt("bass", 0)
+    fun virtualLevel() = fx.getInt("virtual", 0)
+    fun reverbIndex() = fx.getInt("reverb", 0)
+
+    fun setBass(strength: Int) {
+        try {
+            val b = bassBoost ?: BassBoost(0, sessionId()).also { bassBoost = it }
+            if (b.strengthSupported) b.setStrength(strength.toShort())
+            b.enabled = strength > 0
+            fx.edit().putInt("bass", strength).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    fun setVirtual(strength: Int) {
+        try {
+            val v = virtualizer ?: Virtualizer(0, sessionId()).also { virtualizer = it }
+            if (v.strengthSupported) v.setStrength(strength.toShort())
+            v.enabled = strength > 0
+            fx.edit().putInt("virtual", strength).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    fun setReverb(index: Int) {
+        try {
+            val r = reverb ?: PresetReverb(0, sessionId()).also { reverb = it }
+            r.preset = index.toShort()
+            r.enabled = index > 0
+            fx.edit().putInt("reverb", index).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
@@ -96,6 +202,9 @@ class MusicService : MediaSessionService() {
         sleepAt = 0
         instance = null
         equalizer?.release()
+        bassBoost?.release()
+        virtualizer?.release()
+        reverb?.release()
         session?.run {
             player.release()
             release()
@@ -105,6 +214,8 @@ class MusicService : MediaSessionService() {
     }
 
     companion object {
+        val reverbNames = listOf("None", "Small room", "Medium room", "Large room", "Medium hall", "Large hall", "Plate")
+
         var instance: MusicService? = null
             private set
         var sleepAt = 0L

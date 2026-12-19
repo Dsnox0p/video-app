@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ComponentName
 import android.content.ContentUris
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
@@ -342,69 +343,7 @@ class MusicActivity : ComponentActivity() {
     }
 
     private fun nowPlaying() {
-        val c = controller ?: return
-        val dialog = Dialog(this, android.R.style.Theme_Material_NoActionBar)
-        val title = label(c.mediaMetadata.title?.toString() ?: "", 20f).apply { gravity = Gravity.CENTER }
-        val artist = label(c.mediaMetadata.artist?.toString() ?: "", 14f, MUTED).apply { gravity = Gravity.CENTER }
-        val art = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = rounded(CARD, 24)
-            clipToOutline = true
-            load(c.mediaMetadata.artworkUri) { error(android.R.drawable.ic_media_play) }
-        }
-        val controls = PlayerControlView(this).apply {
-            showTimeoutMs = 0
-            setShowShuffleButton(true)
-            setRepeatToggleModes(RepeatModeUtil.REPEAT_TOGGLE_MODE_ONE or RepeatModeUtil.REPEAT_TOGGLE_MODE_ALL)
-            player = c
-        }
-        val extras = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            addView(control("Sleep timer") { sleepTimer() }.apply { textSize = 14f; setPadding(dp(16), 0, dp(16), 0) })
-            addView(control("Equalizer") { equalizer() }.apply { textSize = 14f; setPadding(dp(16), 0, dp(16), 0) })
-        }
-        val follow = object : Player.Listener {
-            override fun onMediaMetadataChanged(metadata: MediaMetadata) {
-                title.text = metadata.title
-                artist.text = metadata.artist
-                art.load(metadata.artworkUri) { error(android.R.drawable.ic_media_play) }
-            }
-        }
-        c.addListener(follow)
-        dialog.setContentView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            fitsSystemWindows = true
-            setBackgroundColor(Color.parseColor("#0F0F10"))
-            addView(art, LinearLayout.LayoutParams(dp(240), 0, 1f).apply { setMargins(0, dp(24), 0, dp(16)) })
-            addView(title)
-            addView(artist)
-            addView(extras)
-            addView(controls)
-        })
-        dialog.setOnDismissListener {
-            c.removeListener(follow)
-            controls.player = null
-        }
-        dialog.show()
-    }
-
-    private fun sleepTimer() {
-        val minutes = intArrayOf(0, 15, 30, 45, 60)
-        val left = (MusicService.sleepAt - SystemClock.elapsedRealtime()) / 60_000 + 1
-        AlertDialog.Builder(this)
-            .setTitle(if (MusicService.sleepAt > 0) "Sleep timer ($left min baaki)" else "Sleep timer")
-            .setItems(minutes.map { if (it == 0) "Band" else "$it minute" }.toTypedArray()) { _, i ->
-                MusicService.instance?.setSleep(minutes[i])
-            }.show()
-    }
-
-    private fun equalizer() {
-        val service = MusicService.instance ?: return
-        val presets = service.presets()
-        if (presets.isEmpty()) return toast("Is phone par equalizer nahi mila")
-        AlertDialog.Builder(this).setTitle("Equalizer")
-            .setItems((listOf("Band") + presets).toTypedArray()) { _, i -> service.usePreset(i - 1) }.show()
+        if ((controller?.mediaItemCount ?: 0) > 0) startActivity(Intent(this, NowPlayingActivity::class.java))
     }
 
     private fun choosePlaylist(t: Track) {
