@@ -20,7 +20,7 @@ class LibraryViewModel(app: Application) : AndroidViewModel(app) {
                 videos.value = withContext(Dispatchers.IO) { query() }
                 error.value = null
             } catch (e: RuntimeException) {
-                error.value = "Videos padh nahi paaye: ${e.message}"
+                error.value = "Could not read the videos: ${e.message}"
             }
         }
     }

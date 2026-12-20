@@ -103,7 +103,13 @@ object Ads {
     }
 
     /** Bigger ads earn more and are easier to see: a large banner (320x100) or a medium rectangle (300x250). */
-    fun banner(activity: Activity, holder: FrameLayout, size: AdSize = AdSize.LARGE_BANNER) {
+    /** A slim, full-width banner (about 50-60 dp tall) that fits the screen. */
+    fun wide(activity: Activity): AdSize {
+        val d = activity.resources.displayMetrics
+        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, (d.widthPixels / d.density).toInt())
+    }
+
+    fun banner(activity: Activity, holder: FrameLayout, size: AdSize = wide(activity)) {
         if (Wallet(activity).adFreeLeft() > 0) {
             (holder.getChildAt(0) as? AdView)?.destroy()
             holder.removeAllViews()
@@ -177,11 +183,11 @@ object Ads {
     private fun rewarded(activity: Activity, coins: Boolean, earned: () -> Unit, done: () -> Unit) {
         if (loadingRewarded) return
         loadingRewarded = true
-        toast(activity, "Ad load ho raha hai…")
+        toast(activity, "Loading ad…")
         RewardedAd.load(activity.applicationContext, BuildConfig.REWARDED_ID, request(), object : RewardedAdLoadCallback() {
             override fun onAdFailedToLoad(error: LoadAdError) {
                 loadingRewarded = false
-                toast(activity, "Ad nahi mila, internet check karke dobara try karo")
+                toast(activity, "No ad available. Check your internet and try again")
             }
 
             override fun onAdLoaded(ad: RewardedAd) {

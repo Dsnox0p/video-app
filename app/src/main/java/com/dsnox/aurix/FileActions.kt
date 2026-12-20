@@ -54,7 +54,7 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
         val store = Store(activity)
         val names = store.names()
         val uris = videos.map { it.uri.toString() }
-        AlertDialog.Builder(activity).setTitle("Playlist")
+        AlertDialog.Builder(activity).setTitle(I18n.tr("Playlist"))
             .setItems((listOf("+ New playlist") + names).toTypedArray()) { _, i ->
                 if (i > 0) {
                     store.saveList(names[i - 1], (store.tracks(names[i - 1]) + uris).distinct())
@@ -62,8 +62,8 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
                     changed()
                 } else {
                     val input = EditText(activity)
-                    AlertDialog.Builder(activity).setTitle("Playlist name").setView(input)
-                        .setPositiveButton("Create") { _, _ ->
+                    AlertDialog.Builder(activity).setTitle(I18n.tr("Playlist name")).setView(input)
+                        .setPositiveButton(I18n.tr("Create")) { _, _ ->
                             val name = input.text.toString().trim()
                             if (name.isEmpty() || name in store.names()) toast("Type a new name")
                             else {
@@ -71,7 +71,7 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
                                 toast("Playlist created")
                                 changed()
                             }
-                        }.setNegativeButton("Cancel", null).show()
+                        }.setNegativeButton(I18n.tr("Cancel"), null).show()
                 }
             }.show()
     }
@@ -83,21 +83,21 @@ class FileActions(private val activity: ComponentActivity, private val changed: 
     }
 
     private fun info(v: Video) {
-        AlertDialog.Builder(activity).setTitle("File info")
+        AlertDialog.Builder(activity).setTitle(I18n.tr("File info"))
             .setMessage("Name: ${v.name}\nFolder: ${v.folder}\nSize: ${Logic.size(v.size)}\n" +
                 "Duration: ${Logic.time(v.duration)}\nPath: ${v.path}")
-            .setPositiveButton("OK", null).show()
+            .setPositiveButton(I18n.tr("OK"), null).show()
     }
 
     private fun askName(v: Video) {
         val ext = v.name.substringAfterLast('.', "")
         val input = EditText(activity).apply { setText(v.name.substringBeforeLast('.')) }
-        AlertDialog.Builder(activity).setTitle("Rename").setView(input)
-            .setPositiveButton("Save") { _, _ ->
+        AlertDialog.Builder(activity).setTitle(I18n.tr("Rename")).setView(input)
+            .setPositiveButton(I18n.tr("Save")) { _, _ ->
                 val base = input.text.toString().trim()
-                if (base.isEmpty() || base.contains('/')) toast("Ye naam nahi chalega")
+                if (base.isEmpty() || base.contains('/')) toast("This name is not allowed")
                 else rename(v, if (ext.isEmpty()) base else "$base.$ext")
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun rename(v: Video, name: String) {

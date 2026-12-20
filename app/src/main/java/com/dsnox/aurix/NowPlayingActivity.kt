@@ -100,7 +100,7 @@ class NowPlayingActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         store = MusicStore(this)
-        wallpaper = PlayerBackground(this, ui.getInt("theme", 0))
+        wallpaper = PlayerBackground(this, ui.getInt("theme", 0)).apply { demo = false }
         vinyl = VinylView(this)
         titleView = label("", 17f).apply {
             gravity = Gravity.CENTER
@@ -217,7 +217,7 @@ class NowPlayingActivity : ComponentActivity() {
             if (pending.isCancelled) return@addListener
             controller = pending.get().also { it.addListener(listener) }
             if (controller?.mediaItemCount == 0) {
-                Toast.makeText(this, "Koi gaana nahi chal raha", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, I18n.tr("No song is playing"), Toast.LENGTH_SHORT).show()
                 finish()
             } else refresh()
         }, mainExecutor)
@@ -249,14 +249,7 @@ class NowPlayingActivity : ComponentActivity() {
         repeat.alpha = if (c.repeatMode == Player.REPEAT_MODE_OFF) 0.45f else 1f
         repeat.setColorFilter(if (c.repeatMode == Player.REPEAT_MODE_OFF) Color.WHITE else ACCENT)
         heart.setTextColor(if (isFavourite()) ACCENT else Color.WHITE)
-        if (meta.artworkUri != artUri) {
-            artUri = meta.artworkUri
-            artLoad?.dispose()
-            val uri = artUri
-            if (uri == null) vinyl.setArt(null) else artLoad = imageLoader.enqueue(
-                ImageRequest.Builder(this).data(uri).size(512).allowHardware(false)
-                    .target(onSuccess = { vinyl.setArt(bitmapOf(it)) }, onError = { vinyl.setArt(null) }).build())
-        }
+        vinyl.setArt(null)
         progress()
     }
 
@@ -298,22 +291,22 @@ class NowPlayingActivity : ComponentActivity() {
     private fun addToPlaylist() {
         val uri = currentUri() ?: return
         val names = store.names()
-        AlertDialog.Builder(this).setTitle("Playlist mein daalo")
-            .setItems((listOf("+ Nayi playlist") + names).toTypedArray()) { _, i ->
+        AlertDialog.Builder(this).setTitle(I18n.tr("Add to playlist"))
+            .setItems((listOf("+ New playlist") + names).toTypedArray()) { _, i ->
                 if (i == 0) {
                     val input = android.widget.EditText(this)
-                    AlertDialog.Builder(this).setTitle("Playlist ka naam").setView(input)
-                        .setPositiveButton("Banao") { _, _ ->
+                    AlertDialog.Builder(this).setTitle(I18n.tr("Playlist name")).setView(input)
+                        .setPositiveButton(I18n.tr("Create")) { _, _ ->
                             val name = input.text.toString().trim()
-                            if (name.isEmpty()) toast("Naam likho") else if (name in store.names()) toast("Ye naam pehle se hai")
+                            if (name.isEmpty()) toast("Enter a name") else if (name in store.names()) toast("This name already exists")
                             else {
                                 store.save(name, listOf(uri))
-                                toast("$name mein add ho gaya")
+                                toast("Added to $name")
                             }
-                        }.setNegativeButton("Cancel", null).show()
+                        }.setNegativeButton(I18n.tr("Cancel"), null).show()
                 } else {
                     store.save(names[i - 1], (store.tracks(names[i - 1]) + uri).distinct())
-                    toast("${names[i - 1]} mein add ho gaya")
+                    toast("Added to ${names[i - 1]}")
                 }
             }.show()
     }
@@ -332,7 +325,7 @@ class NowPlayingActivity : ComponentActivity() {
         val left = (MusicService.sleepAt - SystemClock.elapsedRealtime()) / 60_000 + 1
         AlertDialog.Builder(this)
             .setTitle(if (MusicService.sleepAt > 0) "Sleep timer ($left min baaki)" else "Sleep timer")
-            .setItems(minutes.map { if (it == 0) "Band" else "$it minute" }.toTypedArray()) { _, i ->
+            .setItems(minutes.map { if (it == 0) "Off" else "$it minute" }.toTypedArray()) { _, i ->
                 MusicService.instance?.setSleep(minutes[i])
             }.show()
     }
@@ -394,25 +387,25 @@ class NowPlayingActivity : ComponentActivity() {
 
     private fun speedChoice() {
         val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
-        AlertDialog.Builder(this).setTitle("Speed play")
+        AlertDialog.Builder(this).setTitle(I18n.tr("Speed play"))
             .setItems(speeds.map { "${it}x" }.toTypedArray()) { _, i -> controller?.setPlaybackSpeed(speeds[i]) }.show()
     }
 
     private fun ringtone() {
         val uri = currentUri()?.let { Uri.parse(it) } ?: return
         if (!Settings.System.canWrite(this)) {
-            AlertDialog.Builder(this).setTitle("Permission chahiye")
-                .setMessage("Ringtone badalne ke liye Nova Player ko \"Modify system settings\" ki ijazat do.")
-                .setPositiveButton("Settings kholo") { _, _ ->
+            AlertDialog.Builder(this).setTitle(I18n.tr("Permission needed"))
+                .setMessage("To change the ringtone, allow Nova Player to \"Modify system settings\".")
+                .setPositiveButton(I18n.tr("Open Settings")) { _, _ ->
                     startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
-                }.setNegativeButton("Cancel", null).show()
+                }.setNegativeButton(I18n.tr("Cancel"), null).show()
             return
         }
         try {
             RingtoneManager.setActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE, uri)
-            toast("Ringtone set ho gaya")
+            toast("Ringtone set")
         } catch (e: RuntimeException) {
-            toast("Ringtone set nahi ho paya")
+            toast("Could not set the ringtone")
         }
     }
 
@@ -437,8 +430,8 @@ class NowPlayingActivity : ComponentActivity() {
             }
         } catch (_: RuntimeException) {
         }
-        AlertDialog.Builder(this).setTitle("File info").setMessage(lines.joinToString("\n"))
-            .setPositiveButton("OK", null).show()
+        AlertDialog.Builder(this).setTitle(I18n.tr("File info")).setMessage(lines.joinToString("\n"))
+            .setPositiveButton(I18n.tr("OK"), null).show()
     }
 
     fun queueSheet() {
@@ -498,8 +491,8 @@ class NowPlayingActivity : ComponentActivity() {
     }
 
     fun equalizerSheet() {
-        val service = MusicService.instance ?: return toast("Player abhi taiyar nahi, dobara dabao")
-        val state = service.eqState() ?: return toast("Is phone par equalizer nahi mila")
+        val service = MusicService.instance ?: return toast("The player is not ready yet, tap again")
+        val state = service.eqState() ?: return toast("This phone has no system equalizer")
         val box = sheetBox()
         val sliders = mutableListOf<VerticalSlider>()
         var selected = state.preset
@@ -574,7 +567,7 @@ class NowPlayingActivity : ComponentActivity() {
             addView(reverbName)
             addView(label("  \u25BE", 16f, ACCENT))
             setOnClickListener {
-                AlertDialog.Builder(context).setTitle("Reverb")
+                AlertDialog.Builder(context).setTitle(I18n.tr("Reverb"))
                     .setItems(MusicService.reverbNames.toTypedArray()) { _, i ->
                         reverbIndex = i
                         service.setReverb(i)

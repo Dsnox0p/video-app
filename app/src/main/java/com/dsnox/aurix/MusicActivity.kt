@@ -75,9 +75,10 @@ private class EntryAdapter : RecyclerView.Adapter<EntryAdapter.Holder>() {
             layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(c.dp(10), c.dp(4), c.dp(10), c.dp(4)) }
         }
         val art = ImageView(c).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(c.dp(10), c.dp(10), c.dp(10), c.dp(10))
+            setColorFilter(ACCENT)
             background = c.rounded(Color.parseColor("#29292D"), 10)
-            clipToOutline = true
         }
         val title = c.label("", 15f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val sub = c.label("", 12f, MUTED).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
@@ -98,7 +99,7 @@ private class EntryAdapter : RecyclerView.Adapter<EntryAdapter.Holder>() {
         val e = entries[position]
         h.title.text = e.title
         h.sub.text = e.subtitle
-        h.art.load(e.art) { error(android.R.drawable.ic_media_play) }
+        h.art.setImageResource(R.drawable.ic_note)
         h.more.visibility = if (e.menu == null) View.GONE else View.VISIBLE
         h.more.setOnClickListener { e.menu?.invoke() }
         h.itemView.setOnClickListener { e.click() }
@@ -117,7 +118,7 @@ class MusicActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var mini: LinearLayout
     private lateinit var miniTitle: TextView
-    private lateinit var miniPlay: TextView
+    private lateinit var miniPlay: ImageView
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
@@ -147,7 +148,7 @@ class MusicActivity : ComponentActivity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
         root.addView(label("Music", 22f).apply { setPadding(dp(16), dp(14), dp(16), dp(8)) })
         search = EditText(this).apply {
-            hint = "Gaana, artist ya album dhoondo"
+            hint = I18n.tr("Search song, artist or album")
             setSingleLine()
             setTextColor(Color.WHITE)
             setHintTextColor(MUTED)
@@ -179,7 +180,7 @@ class MusicActivity : ComponentActivity() {
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
 
         miniTitle = label("", 14f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        miniPlay = control("▶") {
+        miniPlay = control(R.drawable.ic_play, true) {
             controller?.let { if (it.isPlaying) it.pause() else it.play() }
         }
         mini = LinearLayout(this).apply {
@@ -188,8 +189,9 @@ class MusicActivity : ComponentActivity() {
             setPadding(dp(16), dp(6), dp(8), dp(6))
             visibility = View.GONE
             addView(miniTitle, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(miniPlay)
-            addView(control("⏭") { controller?.seekToNext() })
+            addView(control(R.drawable.ic_prev, false) { controller?.seekToPrevious() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            addView(miniPlay, LinearLayout.LayoutParams(dp(44), dp(44)).apply { setMargins(dp(4), 0, dp(4), 0) })
+            addView(control(R.drawable.ic_next, false) { controller?.seekToNext() }, LinearLayout.LayoutParams(dp(44), dp(44)))
             setOnClickListener { nowPlaying() }
         }
         root.addView(mini, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), dp(6), dp(10), dp(10)) })
@@ -204,10 +206,15 @@ class MusicActivity : ComponentActivity() {
         }
     }
 
-    private fun control(symbol: String, click: () -> Unit) = label(symbol, 20f).apply {
-        gravity = Gravity.CENTER
-        minWidth = dp(48)
-        minHeight = dp(48)
+    private fun control(icon: Int, filled: Boolean, click: () -> Unit) = ImageView(this).apply {
+        setImageResource(icon)
+        scaleType = ImageView.ScaleType.CENTER_INSIDE
+        val pad = dp(if (filled) 9 else 10)
+        setPadding(pad, pad, pad, pad)
+        if (filled) {
+            background = rounded(ACCENT, 22)
+            setColorFilter(Color.BLACK)
+        } else setColorFilter(Color.WHITE)
         setOnClickListener { click() }
     }
 
@@ -280,7 +287,7 @@ class MusicActivity : ComponentActivity() {
         chips.forEachIndexed { i, chip -> chip.setTextColor(if (i == section) ACCENT else MUTED) }
         back.isEnabled = group != null
         if (!granted()) {
-            status.text = "Music dikhane ke liye audio permission chahiye. Yahan dabao."
+            status.text = I18n.tr("Audio permission is needed to show music. Tap here.")
             status.setOnClickListener { ask.launch(arrayOf(permission)) }
             adapter.entries = emptyList()
             return
@@ -304,7 +311,7 @@ class MusicActivity : ComponentActivity() {
                 }
             }
             4 -> if (open != null) songs(store.tracks(open).mapNotNull { byUri[it] }, open)
-            else listOf(Entry("+ Nayi playlist", "Banane ke liye dabao", null, { newPlaylist(null) })) +
+            else listOf(Entry("+ New playlist", "Tap to create", null, { newPlaylist(null) })) +
                 store.names().map { name ->
                     Entry(name, "${store.tracks(name).size} songs", null, { group = name; render() },
                         { confirmDelete(name) })
@@ -318,17 +325,17 @@ class MusicActivity : ComponentActivity() {
         Entry(t.title, "${t.artist}  •  ${Logic.time(t.duration)}", t.art, { play(list, i) }, {
             if (playlist == null) choosePlaylist(t) else {
                 store.save(playlist, store.tracks(playlist) - t.uri)
-                toast("Playlist se hataya")
+                toast("Removed from playlist")
                 render()
             }
         })
     }
 
     private fun play(list: List<Track>, index: Int) {
-        val c = controller ?: return toast("Player abhi taiyar nahi, dobara dabao")
+        val c = controller ?: return toast("The player is not ready yet, tap again")
         c.setMediaItems(list.map { t ->
             MediaItem.Builder().setMediaId(t.uri).setUri(t.uri).setMediaMetadata(
-                MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).setArtworkUri(t.art).build()).build()
+                MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).build()).build()
         }, index, 0)
         c.setPlaybackSpeed(1f)
         c.prepare()
@@ -339,7 +346,7 @@ class MusicActivity : ComponentActivity() {
         val c = controller ?: return
         mini.visibility = if (c.mediaItemCount == 0) View.GONE else View.VISIBLE
         miniTitle.text = c.mediaMetadata.title ?: "Playing"
-        miniPlay.text = if (c.isPlaying) "⏸" else "▶"
+        miniPlay.setImageResource(if (c.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
     }
 
     private fun nowPlaying() {
@@ -348,38 +355,38 @@ class MusicActivity : ComponentActivity() {
 
     private fun choosePlaylist(t: Track) {
         val names = store.names()
-        AlertDialog.Builder(this).setTitle("Playlist mein daalo")
-            .setItems((listOf("+ Nayi playlist") + names).toTypedArray()) { _, i ->
+        AlertDialog.Builder(this).setTitle(I18n.tr("Add to playlist"))
+            .setItems((listOf("+ New playlist") + names).toTypedArray()) { _, i ->
                 if (i == 0) newPlaylist(t.uri) else add(names[i - 1], t.uri)
             }.show()
     }
 
     private fun add(name: String, uri: String) {
         store.save(name, (store.tracks(name) + uri).distinct())
-        toast("$name mein add ho gaya")
+        toast("Added to $name")
         render()
     }
 
     private fun newPlaylist(first: String?) {
         val input = EditText(this)
-        AlertDialog.Builder(this).setTitle("Playlist ka naam").setView(input)
-            .setPositiveButton("Banao") { _, _ ->
+        AlertDialog.Builder(this).setTitle(I18n.tr("Playlist name")).setView(input)
+            .setPositiveButton(I18n.tr("Create")) { _, _ ->
                 val name = input.text.toString().trim()
                 when {
-                    name.isEmpty() -> toast("Naam likho")
-                    name in store.names() -> toast("Ye naam pehle se hai")
+                    name.isEmpty() -> toast("Enter a name")
+                    name in store.names() -> toast("This name already exists")
                     else -> {
                         store.save(name, listOfNotNull(first))
                         render()
                     }
                 }
-            }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun confirmDelete(name: String) {
-        AlertDialog.Builder(this).setTitle("$name hataayein?")
-            .setPositiveButton("Hatao") { _, _ -> store.delete(name); render() }
-            .setNegativeButton("Cancel", null).show()
+        AlertDialog.Builder(this).setTitle("Delete playlist $name?")
+            .setPositiveButton(I18n.tr("Delete")) { _, _ -> store.delete(name); render() }
+            .setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

@@ -14,6 +14,7 @@ import com.google.android.gms.ads.MobileAds
 class AurixApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        I18n.init(this)
         Themes.load(this)
         Thread { MobileAds.initialize(this) { Ads.sdkReady() } }.start()
         watchAppOpen()
@@ -34,6 +35,7 @@ class AurixApp : Application(), ImageLoaderFactory {
         }
 
         override fun onActivityStarted(activity: Activity) {
+            I18n.direction(activity.window.decorView)
             if (visible == 0 && !rotating) {
                 handler.removeCallbacks(beat)
                 handler.post(beat)

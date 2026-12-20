@@ -107,8 +107,7 @@ class PlayerActivity : ComponentActivity() {
         val p = player
         if (Ads.enabled && !locked && p != null && !p.playWhenReady && !isInPictureInPictureMode) {
             pauseAd.visibility = View.VISIBLE
-            Ads.banner(this, pauseHolder,
-                if (resources.displayMetrics.heightPixels > resources.displayMetrics.widthPixels) AdSize.MEDIUM_RECTANGLE else AdSize.LARGE_BANNER)
+            Ads.banner(this, pauseHolder)
         }
     }
 
@@ -474,8 +473,8 @@ class PlayerActivity : ComponentActivity() {
     private fun queue() {
         val p = player ?: return
         val videos = PlayQueue.videos
-        if (videos.size < 2) return toast("Is list mein sirf ek video hai")
-        AlertDialog.Builder(this).setTitle("Playlist")
+        if (videos.size < 2) return toast("There is only one video in this list")
+        AlertDialog.Builder(this).setTitle(I18n.tr("Playlist"))
             .setItems(videos.map { it.name }.toTypedArray()) { _, i -> p.seekTo(i, 0) }.show()
     }
 
@@ -700,8 +699,8 @@ class PlayerActivity : ComponentActivity() {
                     TrackSelectionOverride(g.mediaTrackGroup, i)
             }
         }
-        if (choices.isEmpty()) return toast("Is video mein audio track nahi mila")
-        AlertDialog.Builder(this).setTitle("Audio track")
+        if (choices.isEmpty()) return toast("No audio track found in this video")
+        AlertDialog.Builder(this).setTitle(I18n.tr("Audio track"))
             .setSingleChoiceItems(choices.map { it.first }.toTypedArray(), selected) { d, i ->
                 p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
                     .setOverrideForType(choices[i].second).build()
@@ -710,8 +709,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun subtitleMenu() {
-        val items = if (subtitle == null) arrayOf("Subtitle file chuno (.srt / .vtt)")
-        else arrayOf("Dusri file chuno", "Der se dikhao (+0.5s)", "Jaldi dikhao (-0.5s)", "Subtitle file hatao")
+        val items = if (subtitle == null) arrayOf("Choose subtitle file (.srt / .vtt)")
+        else arrayOf("Choose another file", "Show later (+0.5s)", "Show earlier (-0.5s)", "Remove subtitle file")
         AlertDialog.Builder(this).setTitle("Subtitle sync: ${subtitleOffset / 1000.0}s")
             .setItems(items) { _, i ->
                 val position = player?.currentPosition ?: 0
@@ -736,7 +735,7 @@ class PlayerActivity : ComponentActivity() {
                 .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
                 .build()
         } catch (e: Exception) {
-            toast("Subtitle file nahi khul paayi")
+            toast("Could not open the subtitle file")
             null
         }
     }
@@ -758,7 +757,7 @@ class PlayerActivity : ComponentActivity() {
         locked = true
         hideControls()
         showLockIcon()
-        toast("Screen lock ho gayi")
+        toast("Screen locked")
     }
 
     private fun showLockIcon() {
@@ -779,19 +778,19 @@ class PlayerActivity : ComponentActivity() {
 
     private fun screenshot() {
         val surface = view.videoSurfaceView as? SurfaceView
-        if (surface == null || surface.width == 0) return toast("Screenshot nahi ban paaya")
-        if (android.os.Build.VERSION.SDK_INT < 29) return toast("Screenshot Android 10 ya naye par chalta hai")
+        if (surface == null || surface.width == 0) return toast("Could not take the screenshot")
+        if (android.os.Build.VERSION.SDK_INT < 29) return toast("Screenshot works on Android 10 and newer")
         val bitmap = Bitmap.createBitmap(surface.width, surface.height, Bitmap.Config.ARGB_8888)
         PixelCopy.request(surface, bitmap, { result ->
-            if (result != PixelCopy.SUCCESS) return@request toast("Screenshot nahi ban paaya")
+            if (result != PixelCopy.SUCCESS) return@request toast("Could not take the screenshot")
             val target = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, "NovaPlayer-${System.currentTimeMillis()}.png")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
                 put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/NovaPlayer")
             })
-            if (target == null) return@request toast("Screenshot nahi ban paaya")
+            if (target == null) return@request toast("Could not take the screenshot")
             contentResolver.openOutputStream(target)?.use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            toast("Screenshot save ho gaya (Pictures/NovaPlayer)")
+            toast("Screenshot saved (Pictures/NovaPlayer)")
         }, Handler(Looper.getMainLooper()))
     }
 
@@ -933,8 +932,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun sleepTimer() {
-        val labels = arrayOf("15 minute", "30 minute", "45 minute", "60 minute", "Video khatam hone par", "Timer band karo")
-        AlertDialog.Builder(this).setTitle("Sleep timer").setItems(labels) { _, i ->
+        val labels = arrayOf("15 minute", "30 minute", "45 minute", "60 minute", "When the video ends", "Turn off timer")
+        AlertDialog.Builder(this).setTitle(I18n.tr("Sleep timer")).setItems(labels) { _, i ->
             sleepJob?.let { view.removeCallbacks(it) }
             sleepJob = null
             when (i) {
@@ -942,7 +941,7 @@ class PlayerActivity : ComponentActivity() {
                     val job = Runnable {
                         player?.pause()
                         sleepJob = null
-                        toast("Sleep timer: video ruk gaya")
+                        toast("Sleep timer: video stopped")
                     }
                     sleepJob = job
                     view.postDelayed(job, (i + 1) * 15 * 60_000L)
@@ -950,9 +949,9 @@ class PlayerActivity : ComponentActivity() {
                 }
                 4 -> {
                     player?.pauseAtEndOfMediaItems = true
-                    toast("Is video ke baad ruk jayega")
+                    toast("Will stop after this video")
                 }
-                else -> toast("Timer band")
+                else -> toast("Timer off")
             }
         }.show()
     }
@@ -962,11 +961,11 @@ class PlayerActivity : ComponentActivity() {
         val marks = store.bookmarks(id)
         val labels = listOf("+ Yahan bookmark lagao (${Logic.time(player?.currentPosition ?: 0)})") +
             marks.map { "🔖 ${Logic.time(it)}" } + (if (marks.isNotEmpty()) listOf("Saare bookmark hatao") else emptyList())
-        AlertDialog.Builder(this).setTitle("Bookmark").setItems(labels.toTypedArray()) { _, i ->
+        AlertDialog.Builder(this).setTitle(I18n.tr("Bookmark")).setItems(labels.toTypedArray()) { _, i ->
             when {
                 i == 0 -> {
                     store.saveBookmarks(id, marks + (player?.currentPosition ?: 0))
-                    toast("Bookmark lag gaya")
+                    toast("Bookmark added")
                 }
                 i <= marks.size -> player?.seekTo(marks[i - 1])
                 else -> store.saveBookmarks(id, emptyList())
@@ -983,7 +982,7 @@ class PlayerActivity : ComponentActivity() {
         try {
             startActivity(open)
         } catch (e: android.content.ActivityNotFoundException) {
-            toast("Is phone mein system equalizer nahi mila")
+            toast("This phone has no system equalizer")
         }
     }
 
@@ -1012,18 +1011,18 @@ class PlayerActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle(name).setMessage(
             "Size: ${if (size >= 0) Logic.size(size) else "-"}\nLambai: ${Logic.time(p.duration.coerceAtLeast(0))}\n" +
                 "Resolution: ${v.width} x ${v.height}\nPath: ${path.ifEmpty { "-" }}")
-            .setPositiveButton("OK", null).show()
+            .setPositiveButton(I18n.tr("OK"), null).show()
     }
 
     private fun tutorial() {
-        AlertDialog.Builder(this).setTitle("Gestures").setMessage(
+        AlertDialog.Builder(this).setTitle(I18n.tr("Gestures")).setMessage(
             "• Screen par daayen-baayen swipe: aage-peeche\n" +
                 "• Baayi taraf upar-neeche: brightness\n" +
                 "• Daayi taraf upar-neeche: volume\n" +
                 "• Do baar tap: 10 second aage ya peeche\n" +
                 "• Dabaye rakho: tez speed\n" +
-                "• Do ungli: zoom aur khiskao")
-            .setPositiveButton("OK", null).show()
+                "• Two fingers: zoom and drag")
+            .setPositiveButton(I18n.tr("OK"), null).show()
     }
 
     private fun pip() {
@@ -1050,7 +1049,7 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                toast("Ye video nahi chal paaya: ${error.errorCodeName}")
+                toast("This video could not play: ${error.errorCodeName}")
             }
 
             override fun onMediaItemTransition(item: MediaItem?, reason: Int) {

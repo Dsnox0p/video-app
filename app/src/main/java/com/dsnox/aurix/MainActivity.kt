@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
             if (search.visibility == View.GONE) search.setText("") else search.requestFocus()
         })
         search = EditText(this).apply {
-            hint = "Video ya folder dhoondo"
+            hint = I18n.tr("Search video or folder")
             setSingleLine()
             setTextColor(TEXT)
             setHintTextColor(MUTED)
@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun chooseSort() {
-        AlertDialog.Builder(this).setTitle("Sort by")
+        AlertDialog.Builder(this).setTitle(I18n.tr("Sort by"))
             .setSingleChoiceItems(sorts, prefs.number("sort", 0)) { d, which ->
                 prefs.set("sort", which)
                 d.dismiss()
@@ -298,7 +298,7 @@ class MainActivity : ComponentActivity() {
         val uris = chosen().map { it.uri.toString() }
         if (uris.isEmpty()) return
         store.saveList("Favorites", (store.tracks("Favorites") + uris).distinct())
-        android.widget.Toast.makeText(this, "Added to Favorites", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, I18n.tr("Added to Favorites"), android.widget.Toast.LENGTH_SHORT).show()
         leaveSelect()
     }
 
@@ -345,9 +345,9 @@ class MainActivity : ComponentActivity() {
 
         val items = mutableListOf<Item>()
         if (!granted()) {
-            items += note("Videos dikhane ke liye permission chahiye.")
+            items += note("Permission is needed to show videos.")
             items += note("Allow video access") { request() }
-            items += note("Button kaam na kare to yahan se Settings kholo") {
+            items += note("If the button does not work, open Settings here") {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
             }
             return adapter.submit(items)
@@ -363,11 +363,11 @@ class MainActivity : ComponentActivity() {
                 .forEach { (folderName, list) -> items += Item.Folder(folderName, list.size) }
             tab == 2 && name == null -> {
                 store.names().forEach { items += Item.Folder(it, store.tracks(it).size) }
-                if (store.names().isEmpty()) items += note("Video ke ⋮ se playlist banao")
+                if (store.names().isEmpty()) items += note("Create a playlist from a video's ⋮ menu")
             }
             else -> {
                 if (name != null) items += note("$name  •  ${videos.size} videos")
-                if (tab == 2 && name != null) items += note("Ye playlist hatao") {
+                if (tab == 2 && name != null) items += note("Delete this playlist") {
                     store.deleteList(name)
                     folder = null
                     render()
@@ -384,7 +384,7 @@ class MainActivity : ComponentActivity() {
                     }
                     items += Item.Clip(v, store.position(v.uri.toString()))
                 }
-                if (videos.isEmpty()) items += note("Koi video nahi mila")
+                if (videos.isEmpty()) items += note("No videos found")
             }
         }
         adapter.submit(items)

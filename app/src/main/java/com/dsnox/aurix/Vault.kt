@@ -222,9 +222,9 @@ class Vault(private val context: Context) {
             }
         }
         val size = resolver.openFileDescriptor(source, "r")?.use { it.statSize } ?: -1
-        if (size <= 0) throw IOException("Video padh nahi paaye")
+        if (size <= 0) throw IOException("Could not read the videos")
         if (dir.usableSpace < size + size / 1000 + 50L * 1024 * 1024) {
-            throw IOException("Phone mein jagah kam hai")
+            throw IOException("The phone is low on storage")
         }
         val look = if (mime.startsWith("video")) probe { it.setDataSource(context, source) } else Probe(null, 0, 0)
         val id = UUID.randomUUID().toString()
@@ -240,7 +240,7 @@ class Vault(private val context: Context) {
             val check = VaultCrypto.Reader(part, key).use { r ->
                 r.copyTo(null) { progress(50 + (it * 50 / size).toInt()) }
             }
-            if (!MessageDigest.isEqual(hash, check)) throw IOException("Verification fail hua")
+            if (!MessageDigest.isEqual(hash, check)) throw IOException("Verification failed")
             if (!part.renameTo(file(id))) throw IOException("Could not save the encrypted file")
             val item = VaultItem(id, name, folder, mime, size, b64(hash), key, look.duration, look.height)
             writeMeta(item)
@@ -270,7 +270,7 @@ class Vault(private val context: Context) {
             if (n < 0) break
             hash.update(buffer, 0, n)
         }
-        if (b64(hash.digest()) != item.hash) throw IOException("Restore ki jaanch fail hui")
+        if (b64(hash.digest()) != item.hash) throw IOException("Restore check failed")
     }
 
     /** Writes the video to a place the user picked, checks it, and only then removes the vault copy. */
@@ -296,14 +296,14 @@ class Vault(private val context: Context) {
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("File nahi ban paayi")
+                ?: throw IOException("Could not create the file")
             try {
                 resolver.openOutputStream(uri)!!.use { out ->
                     reader(item).use { r -> r.copyTo(out) { progress((it * 100 / item.size).toInt()) } }
                 }
                 resolver.openInputStream(uri)!!.use { verify(item, it) }
                 val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
-                if (resolver.update(uri, done, null, null) < 1) throw IOException("File publish nahi hui")
+                if (resolver.update(uri, done, null, null) < 1) throw IOException("Could not save the file")
             } catch (e: Exception) {
                 resolver.delete(uri, null, null)
                 throw e

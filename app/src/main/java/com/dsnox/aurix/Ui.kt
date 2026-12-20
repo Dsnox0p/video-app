@@ -26,7 +26,7 @@ fun Context.rounded(color: Int, radius: Int) = GradientDrawable().apply {
 }
 
 fun Context.label(text: String, sp: Float = 14f, color: Int = Color.WHITE) = TextView(this).apply {
-    this.text = text
+    this.text = I18n.tr(text)
     textSize = sp
     setTextColor(color)
 }

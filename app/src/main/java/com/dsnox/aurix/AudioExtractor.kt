@@ -37,10 +37,10 @@ object AudioExtractor {
             extractor.setDataSource(context, source, null)
             val track = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: throw IOException("Is video mein awaaz nahi hai")
+            } ?: throw IOException("This video has no sound")
             val format = extractor.getTrackFormat(track)
             if (format.getString(MediaFormat.KEY_MIME) != MediaFormat.MIMETYPE_AUDIO_AAC) {
-                throw IOException("Is video ki audio AAC nahi hai, abhi support nahi")
+                throw IOException("This video's audio is not AAC, not supported yet")
             }
             extractor.selectTrack(track)
             val muxer = MediaMuxer(target.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -77,7 +77,7 @@ object AudioExtractor {
             }
             val resolver = context.contentResolver
             val uri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-                ?: throw IOException("File nahi ban paayi")
+                ?: throw IOException("Could not create the file")
             try {
                 resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
                 resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)

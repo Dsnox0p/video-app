@@ -102,7 +102,7 @@ class GameActivity : ComponentActivity() {
         val ad = FrameLayout(this)
         adHolder = ad
         content.addView(ad, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18); gravity = Gravity.CENTER_HORIZONTAL })
-        ad.post { Ads.banner(this, ad, AdSize.MEDIUM_RECTANGLE) }
+        ad.post { Ads.banner(this, ad) }
         section("Arcade", Games.inCategory("Arcade"))
         section("Puzzle", Games.inCategory("Puzzle"))
         section("Classic", Games.inCategory("Classic"))
@@ -110,7 +110,7 @@ class GameActivity : ComponentActivity() {
 
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true }
         if (!Prefs(this).on("games")) {
-            page.addView(note("Games band hain. Me → Settings se chalu karo."), LinearLayout.LayoutParams(-1, 0, 1f))
+            page.addView(note("Games are off. Turn them on in Me → Settings."), LinearLayout.LayoutParams(-1, 0, 1f))
         } else {
             page.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(content) },
                 LinearLayout.LayoutParams(-1, 0, 1f))

@@ -291,6 +291,41 @@ class DeviceTest {
         }
     }
 
+    /** Draws each of the six player scenes with a pretend beat and checks that they are real pictures. */
+    @Test(timeout = 120_000) fun playerScenesDraw() {
+        val sheet = android.graphics.Bitmap.createBitmap(6 * 180, 320, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(sheet)
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            repeat(6) { i ->
+                val view = PlayerBackground(context, i)
+                view.measure(android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(320, android.view.View.MeasureSpec.EXACTLY))
+                view.layout(0, 0, 180, 320)
+                val one = android.graphics.Bitmap.createBitmap(180, 320, android.graphics.Bitmap.Config.ARGB_8888)
+                repeat(40) { view.draw(android.graphics.Canvas(one)) }
+                val colours = HashSet<Int>()
+                for (x in 0 until 180 step 6) for (y in 0 until 320 step 6) colours += one.getPixel(x, y)
+                org.junit.Assert.assertTrue("scene $i has ${colours.size} colours", colours.size > 40)
+                canvas.drawBitmap(one, i * 180f, 0f, null)
+            }
+        }
+        log("np-scenes", sheet, 900)
+    }
+
+    /** The language can be changed and the screens use it. */
+    @Test(timeout = 120_000) fun languageChangesScreens() {
+        try {
+            I18n.set(context, "hi")
+            ActivityScenario.launch(MeActivity::class.java).use { Thread.sleep(1500); logScreen("lang-hi-me") }
+            I18n.set(context, "ar")
+            ActivityScenario.launch(SettingsActivity::class.java).use { Thread.sleep(1500); logScreen("lang-ar-settings") }
+            I18n.set(context, "te")
+            ActivityScenario.launch(MusicActivity::class.java).use { Thread.sleep(1500); logScreen("lang-te-music") }
+        } finally {
+            I18n.set(context, "en")
+        }
+    }
+
     @Test(timeout = 120_000) fun nowPlayingScreensOpen() {
         val uri = clip().toString()
         val token = androidx.media3.session.SessionToken(context, ComponentName(context, MusicService::class.java))

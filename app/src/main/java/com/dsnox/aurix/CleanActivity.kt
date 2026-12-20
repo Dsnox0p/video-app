@@ -481,8 +481,8 @@ class CleanActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle("Delete ${chosen.size} items?")
             .setMessage("${Logic.size(bytes)} will be deleted for good. It cannot be undone." +
                 if (chosen.any { it.first.id == "apk" || it.first.id == "zip" }) "\n\nAPK and compressed files may be files you still want." else "")
-            .setPositiveButton("Delete") { _, _ -> clean(chosen) }
-            .setNegativeButton("Cancel", null).show()
+            .setPositiveButton(I18n.tr("Delete")) { _, _ -> clean(chosen) }
+            .setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     /** Only files inside shared storage (but not other apps' Android folders) or this app's own cache may be deleted. */

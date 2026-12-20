@@ -70,8 +70,8 @@ class VaultActivity : ComponentActivity() {
         leaving = false
         val item = restoring
         restoring = null
-        if (uri != null && item != null) work("Restore ho raha hai", { p -> vault.restoreTo(item, uri, p) }) {
-            message("File restore ho gayi")
+        if (uri != null && item != null) work("Restoring", { p -> vault.restoreTo(item, uri, p) }) {
+            message("File restored")
         }
     }
 
@@ -182,7 +182,7 @@ class VaultActivity : ComponentActivity() {
             })
         }
         if (fingerprint && Build.VERSION.SDK_INT >= 28) {
-            root.addView(label("Fingerprint se kholo", 15f, ACCENT).apply {
+            root.addView(label("Unlock with fingerprint", 15f, ACCENT).apply {
                 gravity = Gravity.CENTER
                 setPadding(0, dp(18), 0, dp(8))
                 setOnClickListener { fingerprint() }
@@ -191,15 +191,15 @@ class VaultActivity : ComponentActivity() {
         if (footer != null) root.addView(note(footer).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(12), dp(8), 0) })
     }
 
-    private fun newPin(): Unit = pinScreen("Naya PIN banao (4 number)", false,
-        "PIN bhool gaye to vault ki files wapas nahi milengi. App uninstall karne ya data clear karne se bhi " +
-            "vault ki files hamesha ke liye chali jaati hain.") { first ->
-        pinScreen("PIN dobara daalo", false) { second ->
+    private fun newPin(): Unit = pinScreen("Create a new PIN (4 digits)", false,
+        "If you forget the PIN, the vault files cannot be recovered. Uninstalling the app or clearing its data " +
+            "also deletes the vault files for good.") { first ->
+        pinScreen("Enter the PIN again", false) { second ->
             if (first == second) {
                 vault.setPin(first)
                 unlock()
             } else {
-                message("Dono PIN alag hain")
+                message("The two PINs do not match")
                 newPin()
             }
         }
@@ -213,7 +213,7 @@ class VaultActivity : ComponentActivity() {
             }
             vault.checkPin(pin) -> unlock()
             else -> {
-                message("Galat PIN")
+                message("Wrong PIN")
                 lockScreen()
             }
         }
@@ -221,8 +221,8 @@ class VaultActivity : ComponentActivity() {
 
     private fun fingerprint() {
         if (Build.VERSION.SDK_INT < 28) return
-        BiometricPrompt.Builder(this).setTitle("Vault kholo")
-            .setNegativeButton("PIN use karo", mainExecutor) { _, _ -> }
+        BiometricPrompt.Builder(this).setTitle(I18n.tr("Open Vault"))
+            .setNegativeButton(I18n.tr("Use PIN"), mainExecutor) { _, _ -> }
             .build()
             .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = unlock()
@@ -241,10 +241,10 @@ class VaultActivity : ComponentActivity() {
     }
 
     private fun confirmMove(uris: List<Uri>) {
-        AlertDialog.Builder(this).setTitle("Vault mein move karein?")
-            .setMessage("Pehle encrypted copy banegi aur jaanchi jayegi, uske baad hi original delete hoga.")
-            .setPositiveButton("Move") { _, _ -> moveIn(uris) }
-            .setNegativeButton("Cancel", null).show()
+        AlertDialog.Builder(this).setTitle(I18n.tr("Move to the Vault?"))
+            .setMessage(I18n.tr("Pehle encrypted copy banegi aur jaanchi jayegi, uske baad hi original delete hoga."))
+            .setPositiveButton(I18n.tr("Move")) { _, _ -> moveIn(uris) }
+            .setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     // ---- list ----
@@ -442,12 +442,12 @@ class VaultActivity : ComponentActivity() {
 
     private fun deleteChosen(items: List<VaultItem>) {
         AlertDialog.Builder(this).setTitle("Delete ${items.size} ${if (items.size == 1) "file" else "files"}?")
-            .setMessage("They are deleted for good and cannot be restored.")
-            .setPositiveButton("Delete") { _, _ ->
+            .setMessage(I18n.tr("They are deleted for good and cannot be restored."))
+            .setPositiveButton(I18n.tr("Delete")) { _, _ ->
                 items.forEach { vault.remove(it.id) }
                 leaveSelect()
             }
-            .setNegativeButton("Cancel", null).show()
+            .setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun restoreChosen(items: List<VaultItem>) {
@@ -482,13 +482,13 @@ class VaultActivity : ComponentActivity() {
                 }
                 null
             } catch (e: SecurityException) {
-                "Pehle Video ya Music screen par permission do"
+                "Allow permission on the Video or Music screen first"
             }
             runOnUiThread {
                 when {
                     isDestroyed -> {}
                     error != null -> message(error)
-                    found.isEmpty() -> message("Koi file nahi mili")
+                    found.isEmpty() -> message("No files found")
                     else -> showPicker(if (audio) "Choose songs" else "Choose videos", !audio, found, "Move to Privacy Folder") {
                         confirmMove(it)
                     }
@@ -524,14 +524,14 @@ class VaultActivity : ComponentActivity() {
             addView(context.label(text, 16f).apply { setPadding(dp(18), 0, 0, 0) })
             setOnClickListener { dialog.dismiss(); run() }
         })
-        action(R.drawable.ic_play, "Chalao") { play(item) }
+        action(R.drawable.ic_play, "Play") { play(item) }
         action(R.drawable.ic_moveout, "Move out of Privacy Folder") {
             var folder = ""
-            work("Restore ho raha hai", { p -> folder = vault.restoreOriginal(item, p) }) {
+            work("Restoring", { p -> folder = vault.restoreOriginal(item, p) }) {
                 message("Restore ho gaya: $folder")
             }
         }
-        action(R.drawable.ic_files, "Jagah chun kar restore") {
+        action(R.drawable.ic_files, "Restore to a place you choose") {
             restoring = item
             leaving = true
             create.launch(item.name)
@@ -539,13 +539,13 @@ class VaultActivity : ComponentActivity() {
         action(R.drawable.ic_info, "File info") {
             AlertDialog.Builder(this).setTitle(item.name)
                 .setMessage("Size: ${Logic.size(item.size)}\nType: ${item.mime}\nPehle ka folder: ${item.folder.ifEmpty { "-" }}")
-                .setPositiveButton("OK", null).show()
+                .setPositiveButton(I18n.tr("OK"), null).show()
         }
         action(R.drawable.ic_trash, "Delete") {
-            AlertDialog.Builder(this).setTitle("Delete karein?")
-                .setMessage("Ye file wapas nahi aayegi.")
-                .setPositiveButton("Delete") { _, _ -> vault.remove(item.id); list() }
-                .setNegativeButton("Cancel", null).show()
+            AlertDialog.Builder(this).setTitle(I18n.tr("Delete?"))
+                .setMessage(I18n.tr("This file cannot be restored."))
+                .setPositiveButton(I18n.tr("Delete")) { _, _ -> vault.remove(item.id); list() }
+                .setNegativeButton(I18n.tr("Cancel"), null).show()
         }
         dialog.setContentView(box)
         dialog.window?.apply {
@@ -561,7 +561,7 @@ class VaultActivity : ComponentActivity() {
         busy = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
-        val text = TextView(this).apply { setPadding(dp(24), dp(16), dp(24), 0); this.text = "App band mat karna" }
+        val text = TextView(this).apply { setPadding(dp(24), dp(16), dp(24), 0); this.text = "Please do not close the app" }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(text)
@@ -597,7 +597,7 @@ class VaultActivity : ComponentActivity() {
 
     private fun moveIn(uris: List<Uri>) {
         val added = mutableListOf<Pair<Uri, VaultItem>>()
-        work("Encrypt aur verify ho raha hai", { progress ->
+        work("Encrypting and verifying", { progress ->
             try {
                 uris.forEachIndexed { i, uri ->
                     added += uri to vault.add(uri) { p -> progress((i * 100 + p) / uris.size) }
@@ -637,7 +637,7 @@ class VaultActivity : ComponentActivity() {
 
     private fun moved() {
         pending.clear()
-        message("Vault mein move ho gaya")
+        message("Moved to the Vault")
         list()
     }
 
@@ -645,7 +645,7 @@ class VaultActivity : ComponentActivity() {
     private fun keepOriginals() {
         pending.forEach { vault.remove(it.second.id) }
         pending.clear()
-        message("Original delete nahi hua, isliye file pehle jaisi hi hai")
+        message("The original was not deleted, so the file is unchanged")
         list()
     }
 }

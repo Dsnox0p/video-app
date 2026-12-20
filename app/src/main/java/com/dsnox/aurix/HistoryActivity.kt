@@ -39,7 +39,7 @@ class HistoryActivity : ComponentActivity() {
                     items += Item.Clip(video, store.position(video.uri.toString()))
                 }
             adapter.submit(items)
-            status.text = if (items.isEmpty()) "Koi history nahi" else "No more video"
+            status.text = if (items.isEmpty()) "No history" else "No more video"
         }
         themed(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL

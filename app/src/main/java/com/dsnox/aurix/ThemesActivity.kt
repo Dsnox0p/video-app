@@ -32,9 +32,9 @@ class ThemesActivity : ComponentActivity() {
     }
 
     private fun stateOf(theme: AppTheme, wallet: Wallet) = when {
-        theme.id == Themes.current.id -> "Lagi hui hai"
+        theme.id == Themes.current.id -> "In use"
         theme.price == 0 -> "Free"
-        wallet.owns(theme.id) -> "Kharidi hui"
+        wallet.owns(theme.id) -> "Purchased"
         else -> "${theme.price} coins"
     }
 
@@ -56,7 +56,7 @@ class ThemesActivity : ComponentActivity() {
         val wallet = Wallet(this)
         val content = column()
         content.addView(title("Theme"))
-        content.addView(note("${wallet.balance()} coins. Theme dabakar preview dekho."))
+        content.addView(note("${wallet.balance()} coins. Tap a theme to preview it."))
         var tall = false
         Themes.all.chunked(2).forEach { pair ->
             val line = LinearLayout(this)
@@ -68,17 +68,17 @@ class ThemesActivity : ComponentActivity() {
             tall = !tall
             content.addView(line)
         }
-        content.addView(button("Default theme par reset") {
+        content.addView(button("Reset to default theme") {
             Themes.apply(this, Themes.all.first { it.id == "nova" })
             build()
         })
-        content.addView(button("Kharidi ki history") {
+        content.addView(button("Purchase history") {
             val format = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
             val lines = wallet.history().filter { it.note.startsWith("theme:") }.reversed().joinToString("\n") {
                 "${it.note.removePrefix("theme:")}  ${-it.amount} coins  ${format.format(Date(it.time))}"
             }
-            AlertDialog.Builder(this).setTitle("Kharidi hui themes")
-                .setMessage(lines.ifEmpty { "Abhi koi nahi" }).setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setTitle(I18n.tr("Purchased themes"))
+                .setMessage(lines.ifEmpty { "None yet" }).setPositiveButton(I18n.tr("OK"), null).show()
         })
         themed(ScrollView(this).apply { fitsSystemWindows = true; addView(content) })
     }
@@ -126,7 +126,7 @@ class ThemesActivity : ComponentActivity() {
                     Themes.apply(this@ThemesActivity, theme)
                     dialog.dismiss()
                     build()
-                } else message("Coins kam hain. Coins screen par ad dekh kar coins lo.")
+                } else message("Not enough coins. Watch an ad on the Coins screen to earn more.")
             }
         }, FrameLayout.LayoutParams(-1, dp(52), Gravity.BOTTOM).apply { setMargins(dp(40), 0, dp(40), dp(28)) })
         dialog.setContentView(screen)

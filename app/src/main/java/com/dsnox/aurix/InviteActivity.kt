@@ -161,7 +161,7 @@ class InviteActivity : ComponentActivity() {
 
         // Enter a friend's code.
         val input = EditText(this).apply {
-            hint = "Friend's code"
+            hint = I18n.tr("Friend's code")
             setHintTextColor(MUTED)
             setTextColor(Color.WHITE)
             setSingleLine()
@@ -261,7 +261,7 @@ class InviteActivity : ComponentActivity() {
                     runOnUiThread {
                         if (isDestroyed) return@runOnUiThread
                         android.app.AlertDialog.Builder(this).setTitle(if (ok) "VIP added" else "Code not used")
-                            .setMessage(text).setPositiveButton("OK", null).show()
+                            .setMessage(text).setPositiveButton(I18n.tr("OK"), null).show()
                         build()
                     }
                 }

@@ -46,13 +46,13 @@ class SettingsActivity : ComponentActivity() {
             setOnCheckedChangeListener { _, on -> prefs.set("games", on) }
         }
         content.addView(row(R.drawable.ic_nav_game, "Game Center",
-            "Band karne par game screen khali rahegi", games) { games.toggle() })
+            "When off, the Game screen stays empty", games) { games.toggle() })
         content.addView(row(R.drawable.ic_info, "About Us", "Version, privacy") { page("about") })
     }
 
     private fun toggle(key: String, name: String, about: String, default: Boolean = true) {
         content.addView(Switch(this).apply {
-            text = name
+            text = I18n.tr(name)
             textSize = 16f
             setTextColor(TEXT)
             setPadding(dp(4), dp(14), dp(4), 0)
@@ -64,7 +64,7 @@ class SettingsActivity : ComponentActivity() {
 
     private fun choice(key: String, name: String, values: List<Int>, labels: List<String>, default: Int) {
         val current = labels.getOrElse(values.indexOf(prefs.number(key, default))) { "" }
-        content.addView(button("$name\n$current") {
+        content.addView(button("${I18n.tr(name)}\n$current") {
             AlertDialog.Builder(this).setTitle(name)
                 .setSingleChoiceItems(labels.toTypedArray(), values.indexOf(prefs.number(key, default))) { d, i ->
                     prefs.set(key, values[i])
@@ -76,42 +76,55 @@ class SettingsActivity : ComponentActivity() {
 
     private fun general() {
         content.addView(title("General"))
-        toggle("showHistory", "Home par history dikhao", "Video screen ke upar wali history")
-        content.addView(button("History saaf karo") {
+        content.addView(button("${I18n.tr("Language")}\n${I18n.name()}") { languageDialog() })
+        toggle("showHistory", "Show history on Home", "The history at the top of the Video screen")
+        content.addView(button("Clear history") {
             Store(this).clearHistory()
-            message("History saaf ho gayi")
+            message("History cleared")
         })
         content.addView(button("App permissions") {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         })
     }
 
+    private fun languageDialog() {
+        val names = I18n.languages.map { it.name }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(I18n.tr("Language"))
+            .setSingleChoiceItems(names, I18n.languages.indexOfFirst { it.code == I18n.current }) { d, i ->
+                d.dismiss()
+                I18n.set(this, I18n.languages[i].code)
+                // Start again from the home screen so that every screen uses the new language.
+                startActivity(Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            }.setNegativeButton(I18n.tr("Cancel"), null).show()
+    }
+
     private fun video() {
         content.addView(title("Video"))
         content.addView(note("Display"))
-        toggle("showName", "Video ka naam dikhao", "List mein naam dikhana")
+        toggle("showName", "Show video name", "Show the name in the list")
         choice("orientation", "Screen orientation", listOf(0, 1, 2), listOf("Auto", "Landscape", "Portrait"), 0)
-        toggle("fixedRatio", "Screen ratio yaad rakho", "Fit / Zoom / Stretch sabhi videos par", false)
-        toggle("clock", "Battery aur time dikhao", "Controls chhupe hon tab bhi", false)
-        content.addView(button("Video folders dikhao ya chhupao") { scanList("video") })
+        toggle("fixedRatio", "Remember screen ratio", "Fit / Zoom / Stretch on all videos", false)
+        toggle("clock", "Show battery and time", "Even when the controls are hidden", false)
+        content.addView(button("Show or hide video folders") { scanList("video") })
         content.addView(note("Playback"))
-        toggle("resume", "Resume", "Jahan roka tha wahi se shuru")
-        toggle("gestures", "Gesture control", "Swipe se seek, brightness aur volume")
-        toggle("continuous", "Lagataar chalao", "Video khatam hone par agla")
-        toggle("autopip", "Auto pop-up (PiP)", "Home dabane par chhoti window mein chale")
-        toggle("doubleTap", "Double tap se seek", "Aage ya peeche")
-        choice("seekSeconds", "Double tap ka time", listOf(5, 10, 15, 30), listOf("5 s", "10 s", "15 s", "30 s"), 10)
-        toggle("longPress", "Dabaye rakhne par tez", "Chhodte hi speed wapas")
-        choice("longSpeed", "Dabaye rakhne ki speed", listOf(150, 200, 250, 300), listOf("1.5x", "2x", "2.5x", "3x"), 200)
-        toggle("vibrate", "Vibration", "Dabaye rakhne par halka vibration")
-        toggle("zoom", "Zoom aur pan", "Do ungliyon se bada karo aur khisko")
+        toggle("resume", "Resume", "Continue where you stopped")
+        toggle("gestures", "Gesture control", "Swipe to seek, brightness and volume")
+        toggle("continuous", "Play continuously", "Next video when one ends")
+        toggle("autopip", "Auto pop-up (PiP)", "Plays in a small window when you press Home")
+        toggle("doubleTap", "Double-tap to seek", "Forward or back")
+        choice("seekSeconds", "Double-tap seek time", listOf(5, 10, 15, 30), listOf("5 s", "10 s", "15 s", "30 s"), 10)
+        toggle("longPress", "Fast on long-press", "Speed returns when you let go")
+        choice("longSpeed", "Long-press speed", listOf(150, 200, 250, 300), listOf("1.5x", "2x", "2.5x", "3x"), 200)
+        toggle("vibrate", "Vibration", "A light vibration on long-press")
+        toggle("zoom", "Zoom and pan", "Pinch to zoom and drag")
     }
 
     private fun audio() {
         content.addView(title("Audio"))
-        choice("minAudio", "Chhoti audio chhupao", listOf(0, 10, 30, 60, 90, 120, 180),
+        choice("minAudio", "Hide short audio", listOf(0, 10, 30, 60, 90, 120, 180),
             listOf("Band") + listOf(10, 30, 60, 90, 120, 180).map { "$it second se chhoti" }, 0)
-        content.addView(button("Audio folders dikhao ya chhupao") { scanList("audio") })
+        content.addView(button("Show or hide audio folders") { scanList("audio") })
     }
 
     private fun scanList(kind: String) {
@@ -119,14 +132,14 @@ class SettingsActivity : ComponentActivity() {
             val folders = runCatching { folders(kind) }.getOrDefault(emptyList())
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                if (folders.isEmpty()) return@runOnUiThread message("Folder nahi mile. Pehle permission do.")
+                if (folders.isEmpty()) return@runOnUiThread message("No folders found. Allow permission first.")
                 val hidden = prefs.hidden(kind).toMutableSet()
-                AlertDialog.Builder(this).setTitle("Tick wale folders dikhenge")
+                AlertDialog.Builder(this).setTitle(I18n.tr("Ticked folders will be shown"))
                     .setMultiChoiceItems(folders.toTypedArray(), folders.map { it !in hidden }.toBooleanArray()) { _, i, show ->
                         if (show) hidden.remove(folders[i]) else hidden.add(folders[i])
                     }
-                    .setPositiveButton("Save") { _, _ -> prefs.setHidden(kind, hidden) }
-                    .setNegativeButton("Cancel", null).show()
+                    .setPositiveButton(I18n.tr("Save")) { _, _ -> prefs.setHidden(kind, hidden) }
+                    .setNegativeButton(I18n.tr("Cancel"), null).show()
             }
         }
     }

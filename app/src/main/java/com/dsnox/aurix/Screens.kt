@@ -57,7 +57,7 @@ fun Activity.button(text: String, click: () -> Unit) = label(text, 15f).apply {
     layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(5), 0, dp(5)) }
 }
 
-fun Activity.message(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()
+fun Activity.message(text: String) = Toast.makeText(applicationContext, I18n.tr(text), Toast.LENGTH_LONG).show()
 
 /** A settings-style row: icon, name, optional second line and a trailing view (arrow by default). */
 fun Activity.row(icon: Int, name: String, sub: String? = null, trailing: android.view.View? = null,

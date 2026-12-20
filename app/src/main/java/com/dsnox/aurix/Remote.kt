@@ -68,13 +68,13 @@ object Remote {
         val update = update(activity)
         if (update != null && (update.force || p.getInt("skipped", 0) < update.version)) {
             showing = true
-            val dialog = AlertDialog.Builder(activity).setTitle("Update available")
+            val dialog = AlertDialog.Builder(activity).setTitle(I18n.tr("Update available"))
                 .setMessage(update.message.ifBlank { "A new version of Nova Player is ready." })
                 .setCancelable(!update.force)
-                .setPositiveButton("Update") { _, _ ->
+                .setPositiveButton(I18n.tr("Update")) { _, _ ->
                     runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.url))) }
                 }
-            if (!update.force) dialog.setNegativeButton("Later") { _, _ -> p.edit().putInt("skipped", update.version).apply() }
+            if (!update.force) dialog.setNegativeButton(I18n.tr("Later")) { _, _ -> p.edit().putInt("skipped", update.version).apply() }
             dialog.setOnDismissListener { showing = false }.show()
             return
         }
@@ -82,7 +82,7 @@ object Remote {
         if (notice.isNotEmpty() && p.getString("seenNotice", "") != notice) {
             showing = true
             p.edit().putString("seenNotice", notice).apply()
-            AlertDialog.Builder(activity).setMessage(notice).setPositiveButton("OK", null)
+            AlertDialog.Builder(activity).setMessage(notice).setPositiveButton(I18n.tr("OK"), null)
                 .setOnDismissListener { showing = false }.show()
         }
     }

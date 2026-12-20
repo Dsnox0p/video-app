@@ -24,7 +24,7 @@ class TrashActivity : ComponentActivity() {
     private fun build() {
         val content = column()
         content.addView(title("Recycle bin"))
-        if (Build.VERSION.SDK_INT < 30) content.addView(note("Recycle bin Android 11 ya usse naye phone par milta hai."))
+        if (Build.VERSION.SDK_INT < 30) content.addView(note("The Recycle Bin is available on Android 11 and newer."))
         else {
             val items = mutableListOf<Pair<Uri, String>>()
             val base = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
@@ -37,8 +37,8 @@ class TrashActivity : ComponentActivity() {
                     }
                 }
             }
-            content.addView(note(if (items.isEmpty()) "Recycle bin khali hai. Phone ise lagbhag 30 din rakhta hai."
-            else "${items.size} videos. Phone inhe lagbhag 30 din baad khud delete kar deta hai."))
+            content.addView(note(if (items.isEmpty()) "The Recycle Bin is empty. The phone keeps items for about 30 days."
+            else "${items.size} videos. The phone deletes them by itself after about 30 days."))
             items.forEach { (uri, name) -> content.addView(button(name) { options(uri, name) }) }
         }
         themed(ScrollView(this).apply { fitsSystemWindows = true; addView(content) })
@@ -46,7 +46,7 @@ class TrashActivity : ComponentActivity() {
 
     private fun options(uri: Uri, name: String) {
         if (Build.VERSION.SDK_INT < 30) return
-        AlertDialog.Builder(this).setTitle(name).setItems(arrayOf("Restore", "Hamesha ke liye delete")) { _, i ->
+        AlertDialog.Builder(this).setTitle(name).setItems(arrayOf("Restore", "Delete forever")) { _, i ->
             val request = if (i == 0) MediaStore.createTrashRequest(contentResolver, listOf(uri), false)
             else MediaStore.createDeleteRequest(contentResolver, listOf(uri))
             consent.launch(IntentSenderRequest.Builder(request.intentSender).build())

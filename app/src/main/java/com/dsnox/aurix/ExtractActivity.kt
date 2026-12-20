@@ -20,9 +20,9 @@ class ExtractActivity : ComponentActivity() {
             this.adapter = adapter
         }
         val head = column()
-        head.addView(title("Audio nikalo"))
-        head.addView(note("Video dabao. Uski awaaz M4A file banke Music/NovaPlayer mein save hogi. " +
-            "Videos yahan na dikhein to pehle Video tab mein permission do."))
+        head.addView(title("Extract audio"))
+        head.addView(note("Tap a video. Its sound is saved as an M4A file in Music/NovaPlayer. " +
+            "If videos do not show here, allow permission in the Video tab first."))
         themed(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             fitsSystemWindows = true
@@ -41,7 +41,7 @@ class ExtractActivity : ComponentActivity() {
         if (busy) return
         busy = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val dialog = AlertDialog.Builder(this).setMessage("Audio nikal raha hai…").setCancelable(false).show()
+        val dialog = AlertDialog.Builder(this).setMessage(I18n.tr("Extracting audio…")).setCancelable(false).show()
         val app = applicationContext
         thread {
             val result = runCatching { AudioExtractor.extract(app, video.uri, video.name.substringBeforeLast('.')) }

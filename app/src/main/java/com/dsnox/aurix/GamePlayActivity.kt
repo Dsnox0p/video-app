@@ -75,7 +75,7 @@ class GamePlayActivity : ComponentActivity() {
             addView(view, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(ad, LinearLayout.LayoutParams(-1, -2).apply { gravity = Gravity.CENTER_HORIZONTAL })
         })
-        Ads.banner(this, ad, AdSize.LARGE_BANNER)
+        Ads.banner(this, ad)
         Ads.warm(this)
     }
 

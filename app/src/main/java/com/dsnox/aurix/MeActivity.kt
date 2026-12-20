@@ -37,7 +37,7 @@ class MeActivity : ComponentActivity() {
         val ink = Color.parseColor("#3A2400")
         val left = wallet.adFreeLeft()
         listOf("${wallet.balance()}" to "My coin ▸", "+${Config.REWARD_COINS}" to "Get coin ▸",
-            (if (left > 0) Logic.time(left) else "AD✕") to (if (left > 0) "Ad-free baaki" else "Ad-free ▸"),
+            (if (left > 0) Logic.time(left) else "AD✕") to (if (left > 0) "Ad-free left" else "Ad-free ▸"),
         ).forEach { (big, small) ->
             coins.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -109,16 +109,16 @@ class MeActivity : ComponentActivity() {
         }
         entry("Settings", R.drawable.ic_settings) { go<SettingsActivity>() }
         entry("Recycle Bin", R.drawable.ic_trash) { go<TrashActivity>() }
-        entry("App share karo", R.drawable.ic_share) {
+        entry("Share app", R.drawable.ic_share) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
                 "Nova Player: https://github.com/Dsnox0p/video-app/releases")
             startActivity(Intent.createChooser(send, "Share"))
         }
         entry("Help", R.drawable.ic_help) {
-            AlertDialog.Builder(this).setTitle("Help").setMessage(
-                "Video screen par swipe: aage-peeche.\nBaayi taraf upar-neeche: brightness.\nDaayi taraf: volume.\n" +
-                    "Double tap: 10 second. Dabaye rakho: tez speed. Do ungli: zoom.\n\nVideo ko chhupane ke liye ⋮ → Vault mein bhejo.")
-                .setPositiveButton("OK", null).show()
+            AlertDialog.Builder(this).setTitle(I18n.tr("Help")).setMessage(
+                "Swipe left or right on the video: seek.\nLeft side up or down: brightness.\nRight side: volume.\n" +
+                    "Double tap: 10 seconds. Press and hold: fast speed. Two fingers: zoom.\n\nTo hide a video use ⋮ → Move to Privacy Folder.")
+                .setPositiveButton(I18n.tr("OK"), null).show()
         }
         entry("About Us", R.drawable.ic_info) {
             startActivity(Intent(this, SettingsActivity::class.java).putExtra("page", "about"))
@@ -132,6 +132,6 @@ class MeActivity : ComponentActivity() {
             addView(ad)
             addView(bottomBar(3))
         })
-        Ads.banner(this, ad, com.google.android.gms.ads.AdSize.MEDIUM_RECTANGLE)
+        Ads.banner(this, ad)
     }
 }

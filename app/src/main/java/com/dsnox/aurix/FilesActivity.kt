@@ -61,10 +61,10 @@ class FilesActivity : ComponentActivity() {
         val stat = StatFs(Environment.getExternalStorageDirectory().path)
         content.addView(note("Storage: ${Logic.size(stat.totalBytes - stat.availableBytes)} bhara, " +
             "${Logic.size(stat.availableBytes)} khali, kul ${Logic.size(stat.totalBytes)}"))
-        content.addView(button("Folder chuno") { pick.launch(null) })
+        content.addView(button("Choose folder") { pick.launch(null) })
         content.addView(button("Sort / Filter") { options() })
         search = EditText(this).apply {
-            hint = "Is folder mein dhoondo (andar ke folders bhi)"
+            hint = I18n.tr("Search in this folder (including subfolders)")
             setSingleLine()
             setTextColor(TEXT)
             setHintTextColor(MUTED)
@@ -127,7 +127,7 @@ class FilesActivity : ComponentActivity() {
             runOnUiThread {
                 if (mine == generation && !isDestroyed) {
                     docs = result.getOrDefault(emptyList())
-                    if (result.isFailure) message("Folder nahi khul paaya, dobara chuno")
+                    if (result.isFailure) message("Could not open the folder, choose again")
                     render()
                 }
             }
@@ -179,34 +179,34 @@ class FilesActivity : ComponentActivity() {
                         3 -> delete(doc, uri)
                         else -> details(doc)
                     }
-                }.onFailure { message("Ye kaam nahi ho paaya") }
+                }.onFailure { message("That did not work") }
             }.show()
     }
 
     private fun rename(doc: Doc, uri: Uri) {
         val input = EditText(this).apply { setText(doc.name) }
-        AlertDialog.Builder(this).setTitle("Rename").setView(input)
-            .setPositiveButton("Save") { _, _ ->
+        AlertDialog.Builder(this).setTitle(I18n.tr("Rename")).setView(input)
+            .setPositiveButton(I18n.tr("Save")) { _, _ ->
                 val name = input.text.toString().trim()
-                if (name.isEmpty() || name.contains('/')) message("Ye naam nahi chalega")
+                if (name.isEmpty() || name.contains('/')) message("This name is not allowed")
                 else runCatching { checkNotNull(DocumentsContract.renameDocument(contentResolver, uri, name)) }
-                    .onSuccess { load() }.onFailure { message("Rename nahi hua") }
-            }.setNegativeButton("Cancel", null).show()
+                    .onSuccess { load() }.onFailure { message("Could not rename") }
+            }.setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun delete(doc: Doc, uri: Uri) {
-        AlertDialog.Builder(this).setTitle("Delete karein?")
-            .setMessage(doc.name + if (doc.isFolder) "\nAndar ki saari files bhi delete hongi." else "")
-            .setPositiveButton("Delete") { _, _ ->
+        AlertDialog.Builder(this).setTitle(I18n.tr("Delete?"))
+            .setMessage(doc.name + if (doc.isFolder) "\nAll files inside will be deleted too." else "")
+            .setPositiveButton(I18n.tr("Delete")) { _, _ ->
                 val done = runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }.getOrDefault(false)
-                if (done) load() else message("Delete nahi hua")
-            }.setNegativeButton("Cancel", null).show()
+                if (done) load() else message("Could not delete")
+            }.setNegativeButton(I18n.tr("Cancel"), null).show()
     }
 
     private fun details(doc: Doc) {
-        AlertDialog.Builder(this).setTitle("Details")
+        AlertDialog.Builder(this).setTitle(I18n.tr("Details"))
             .setMessage("Naam: ${doc.name}\nType: ${doc.mime}\nSize: ${Logic.size(doc.size)}\nBadla: " +
                 DateFormat.getDateTimeInstance().format(Date(doc.modified)))
-            .setPositiveButton("OK", null).show()
+            .setPositiveButton(I18n.tr("OK"), null).show()
     }
 }
