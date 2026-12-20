@@ -1,9 +1,9 @@
 name: Release APK
-# Starts when a tag named release-<something> is pushed. It builds the real-ads APK and signs it with
+# Starts when the branch named "release" is pushed. It builds the real-ads APK and signs it with
 # the permanent key that is stored in the repository secrets.
 on:
   push:
-    tags: ['release-*']
+    branches: ['release']
 permissions:
   contents: write
 jobs:
