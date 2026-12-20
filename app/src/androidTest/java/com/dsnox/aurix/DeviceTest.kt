@@ -318,6 +318,7 @@ class DeviceTest {
         org.junit.Assert.assertTrue(IconPoints.of(context, R.drawable.ic_nav_me).size > 10)
         ActivityScenario.launch(MeActivity::class.java).use { scenario ->
             Thread.sleep(1200)
+            logScreen("tab-before")
             scenario.onActivity { activity ->
                 val found = ArrayList<android.view.View>()
                 activity.window.decorView.findViewsWithText(found, "VIDEO", android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)

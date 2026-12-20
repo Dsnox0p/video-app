@@ -54,6 +54,12 @@ class ParticleLayer(context: Context, private val tabs: Int) : View(context) {
     var progress = 0f
         private set
 
+    /** Takes the width of the bar and its height, but never asks for height of its own. */
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val exact = MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY
+        setMeasuredDimension(getDefaultSize(0, widthSpec), if (exact) MeasureSpec.getSize(heightSpec) else 0)
+    }
+
     private fun cx(index: Int) = (index + 0.5f) * width / tabs
     private fun cy() = context.dp(24).toFloat()
 
