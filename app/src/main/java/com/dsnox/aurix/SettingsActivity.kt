@@ -164,8 +164,16 @@ class SettingsActivity : ComponentActivity() {
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setPadding(0, dp(12), 0, 0)
         })
+        var taps = 0
         content.addView(note("Version ${packageManager.getPackageInfo(packageName, 0).versionName}").apply {
             gravity = android.view.Gravity.CENTER
+            // Seven taps switch test ads on or off, so the owner never taps a real ad by mistake.
+            setOnClickListener {
+                if (++taps >= 7) {
+                    taps = 0
+                    message(if (Ads.toggleTestAds(this@SettingsActivity)) "Test ads are ON" else "Test ads are OFF")
+                }
+            }
         })
         content.addView(label("Nova Player is a free video and music player with gestures, subtitles, background " +
             "play, playlists, a private folder, themes and a 2048 game. It is supported by ads. Invite friends to " +
@@ -194,6 +202,7 @@ class SettingsActivity : ComponentActivity() {
             startActivity(Intent.createChooser(send, "Share"))
         }
         card(R.drawable.ic_info, "Privacy policy") { startActivity(Intent(this, PrivacyActivity::class.java)) }
+        if (Consent.canChange(this)) card(R.drawable.ic_info, "Ad privacy choices") { Consent.change(this) }
         content.addView(note("© 2026 Nova Player").apply {
             gravity = android.view.Gravity.CENTER
             setPadding(0, dp(18), 0, 0)

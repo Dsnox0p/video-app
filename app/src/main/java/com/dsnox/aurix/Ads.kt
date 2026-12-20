@@ -37,6 +37,29 @@ object Ads {
     private var opening: java.lang.ref.WeakReference<Activity>? = null
     private var openingDeadline = 0L
 
+    /**
+     * Test builds always use Google's test ads. In a release build the owner can switch to test ads
+     * (About → tap the version 7 times), so that a real ad is never tapped by mistake on their own phone.
+     */
+    @Volatile var testAds = BuildConfig.DEBUG
+
+    fun loadSetting(context: android.content.Context) {
+        testAds = BuildConfig.DEBUG || context.getSharedPreferences("ads", android.content.Context.MODE_PRIVATE)
+            .getBoolean("test", false)
+    }
+
+    fun toggleTestAds(context: android.content.Context): Boolean {
+        val now = !testAds
+        context.getSharedPreferences("ads", android.content.Context.MODE_PRIVATE).edit().putBoolean("test", now).apply()
+        testAds = now || BuildConfig.DEBUG
+        return testAds
+    }
+
+    private val bannerId get() = if (testAds) Config.TEST_BANNER else BuildConfig.BANNER_ID
+    private val interstitialId get() = if (testAds) Config.TEST_INTERSTITIAL else BuildConfig.INTERSTITIAL_ID
+    private val rewardedId get() = if (testAds) Config.TEST_REWARDED else BuildConfig.REWARDED_ID
+    private val appOpenId get() = if (testAds) Config.TEST_APP_OPEN else BuildConfig.APP_OPEN_ID
+
     private fun request() = AdRequest.Builder().build()
 
     /** The ads SDK finished starting: finish a cold-start ad that was waiting for it. */
@@ -84,7 +107,7 @@ object Ads {
             showAppOpen(activity, ad)
         } else if (!loadingAppOpen && !fresh) {
             loadingAppOpen = true
-            AppOpenAd.load(activity.applicationContext, BuildConfig.APP_OPEN_ID, request(),
+            AppOpenAd.load(activity.applicationContext, appOpenId, request(),
                 object : AppOpenAd.AppOpenAdLoadCallback() {
                     override fun onAdLoaded(loaded: AppOpenAd) {
                         appOpen = loaded
@@ -118,7 +141,7 @@ object Ads {
         } else if (holder.childCount == 0) {
             val view = AdView(activity)
             view.setAdSize(size)
-            view.adUnitId = BuildConfig.BANNER_ID
+            view.adUnitId = bannerId
             view.adListener = object : AdListener() {
                 override fun onAdImpression() = Backend.adShown(activity)
             }
@@ -138,7 +161,7 @@ object Ads {
             ad.fullScreenContentCallback = counter(activity)
             ad.show(activity)
         } else if (ad == null) {
-            InterstitialAd.load(activity.applicationContext, BuildConfig.INTERSTITIAL_ID, request(),
+            InterstitialAd.load(activity.applicationContext, interstitialId, request(),
                 object : InterstitialAdLoadCallback() {
                     override fun onAdLoaded(loaded: InterstitialAd) {
                         interstitial = loaded
@@ -153,7 +176,7 @@ object Ads {
     /** Loads a full-screen ad ahead of time so that it is ready when a game round ends. */
     fun warm(activity: Activity) {
         if (!enabled || !ready || interstitial != null || Wallet(activity).adFreeLeft() > 0) return
-        InterstitialAd.load(activity.applicationContext, BuildConfig.INTERSTITIAL_ID, request(),
+        InterstitialAd.load(activity.applicationContext, interstitialId, request(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(loaded: InterstitialAd) {
                     interstitial = loaded
@@ -184,7 +207,7 @@ object Ads {
         if (loadingRewarded) return
         loadingRewarded = true
         toast(activity, "Loading ad…")
-        RewardedAd.load(activity.applicationContext, BuildConfig.REWARDED_ID, request(), object : RewardedAdLoadCallback() {
+        RewardedAd.load(activity.applicationContext, rewardedId, request(), object : RewardedAdLoadCallback() {
             override fun onAdFailedToLoad(error: LoadAdError) {
                 loadingRewarded = false
                 toast(activity, "No ad available. Check your internet and try again")

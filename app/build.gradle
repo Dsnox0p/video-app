@@ -10,10 +10,20 @@ android {
         minSdk 26
         targetSdk 35
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        versionCode 38
-        versionName '0.38'
+        versionCode 39
+        versionName '0.39'
     }
     signingConfigs {
+        release {
+            // Set only by the release workflow, from secrets kept in GitHub (never in the code).
+            def file = System.getenv('RELEASE_KEYSTORE')
+            if (file) {
+                storeFile file(file)
+                storePassword System.getenv('RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD')
+            }
+        }
         debug {
             // Set by the build workflow; local builds use the normal debug key.
             def key = System.getenv('AURIX_KEYSTORE')
@@ -36,6 +46,7 @@ android {
             buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-3940256099942544/9257395921"'
         }
         release {
+            if (System.getenv('RELEASE_KEYSTORE')) signingConfig signingConfigs.release
             manifestPlaceholders = [admobAppId: 'ca-app-pub-2753919919349152~5622744068']
             buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-2753919919349152/3725365155"'
             buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-2753919919349152/1973299788"'
@@ -60,6 +71,7 @@ dependencies {
     implementation 'io.coil-kt:coil:2.7.0'
     implementation 'io.coil-kt:coil-video:2.7.0'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     androidTestImplementation 'androidx.test:runner:1.6.2'

@@ -16,7 +16,7 @@ class AurixApp : Application(), ImageLoaderFactory {
         super.onCreate()
         I18n.init(this)
         Themes.load(this)
-        Thread { MobileAds.initialize(this) { Ads.sdkReady() } }.start()
+        Ads.loadSetting(this)
         watchAppOpen()
     }
 
@@ -61,7 +61,7 @@ class AurixApp : Application(), ImageLoaderFactory {
         }
 
         override fun onActivityCreated(activity: Activity, state: Bundle?) {}
-        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityResumed(activity: Activity) { Consent.start(activity) }
         override fun onActivityPaused(activity: Activity) {}
         override fun onActivitySaveInstanceState(activity: Activity, out: Bundle) {}
         override fun onActivityDestroyed(activity: Activity) {}

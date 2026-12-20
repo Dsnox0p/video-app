@@ -1,0 +1,48 @@
+name: Release APK
+# Run by hand: Actions → Release APK → Run workflow. It builds the real-ads APK and signs it with the
+# permanent key that is stored in the repository secrets.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      KS: ${{ secrets.KEYSTORE_BASE64 }}
+      RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the signing secrets are there
+        run: |
+          for v in KS RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+            test -n "${!v}" || { echo "The secret for $v is missing. Add it in Settings > Secrets and variables > Actions."; exit 1; }
+          done
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build and sign
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          export RELEASE_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          gradle testDebugUnitTest assembleRelease --no-daemon
+      - name: Check the signature and the ad ids
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          keytool -printcert -jarfile "$APK" | grep -E "Owner|SHA256"
+          unzip -p "$APK" classes.dex | strings | grep -c "ca-app-pub-2753919919349152" || true
+      - name: Publish
+        run: |
+          VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)
+          cp app/build/outputs/apk/release/app-release.apk nova-player-$VERSION.apk
+          gh release create "v$VERSION" "nova-player-$VERSION.apk" --target "${{ github.sha }}" \
+            --title "Nova Player $VERSION" --notes "Release build, signed with the permanent key."
+        env:
+          GH_TOKEN: ${{ github.token }}
