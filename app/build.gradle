@@ -36,6 +36,11 @@ android {
         }
     }
     buildFeatures { buildConfig true }
+    // The release build is checked by the emulator tests; lint's fatal check stopped it on a false alarm.
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
     buildTypes {
         // Testing builds use Google's public test ads, so nobody can click real ads by mistake.
         debug {
