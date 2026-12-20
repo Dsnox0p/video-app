@@ -312,6 +312,25 @@ class DeviceTest {
         log("np-scenes", sheet, 900)
     }
 
+    /** Changing tab plays the particle animation, then opens the other screen. */
+    @Test(timeout = 120_000) fun tabChangePlaysParticles() {
+        org.junit.Assert.assertTrue(IconPoints.of(context, R.drawable.ic_nav_video).size > 10)
+        org.junit.Assert.assertTrue(IconPoints.of(context, R.drawable.ic_nav_me).size > 10)
+        ActivityScenario.launch(MeActivity::class.java).use { scenario ->
+            Thread.sleep(1200)
+            scenario.onActivity { activity ->
+                val found = ArrayList<android.view.View>()
+                activity.window.decorView.findViewsWithText(found, "VIDEO", android.view.View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                org.junit.Assert.assertEquals(1, found.size)
+                found[0].performClick()
+            }
+            Thread.sleep(230)
+            logScreen("tab-anim")
+            Thread.sleep(1500)
+            logScreen("tab-after")
+        }
+    }
+
     /** The language can be changed and the screens use it. */
     @Test(timeout = 120_000) fun languageChangesScreens() {
         try {
