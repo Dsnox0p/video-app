@@ -16,9 +16,9 @@ android {
     signingConfigs {
         release {
             // Set only by the release workflow, from secrets kept in GitHub (never in the code).
-            def file = System.getenv('RELEASE_KEYSTORE')
-            if (file) {
-                storeFile file(file)
+            def keystorePath = System.getenv('RELEASE_KEYSTORE')
+            if (keystorePath) {
+                storeFile file(keystorePath)
                 storePassword System.getenv('RELEASE_STORE_PASSWORD')
                 keyAlias System.getenv('RELEASE_KEY_ALIAS')
                 keyPassword System.getenv('RELEASE_KEY_PASSWORD')
