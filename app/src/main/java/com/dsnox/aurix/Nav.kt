@@ -117,7 +117,7 @@ fun Activity.bottomBar(current: Int): FrameLayout {
     val row = LinearLayout(this)
     val icons = ArrayList<ImageView>()
     val labels = ArrayList<TextView>()
-    val layer = ParticleLayer(this, tabs.size).apply { visibility = View.GONE }
+    val layer = ParticleLayer(this, tabs.size).apply { visibility = View.INVISIBLE }
     var busy = false
 
     fun paintTabs(selected: Int) {
@@ -154,7 +154,7 @@ fun Activity.bottomBar(current: Int): FrameLayout {
                     overridePendingTransition(0, 0)
                     // The screen behind keeps its own look for when the person comes back to it.
                     paintTabs(current)
-                    layer.visibility = View.GONE
+                    layer.visibility = View.INVISIBLE
                     busy = false
                 }
             }

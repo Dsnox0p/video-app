@@ -324,8 +324,10 @@ class DeviceTest {
                 org.junit.Assert.assertEquals(1, found.size)
                 found[0].performClick()
             }
-            Thread.sleep(230)
+            Thread.sleep(120)
             logScreen("tab-anim")
+            Thread.sleep(150)
+            logScreen("tab-anim2")
             Thread.sleep(1500)
             logScreen("tab-after")
         }
