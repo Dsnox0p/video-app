@@ -37,8 +37,12 @@ jobs:
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           test -f "$APK"
-          keytool -printcert -jarfile "$APK" | grep -E "Owner|SHA256"
-          unzip -p "$APK" classes.dex | strings | grep -c "ca-app-pub-2753919919349152" || true
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt" | grep -E "Verified using|certificate SHA-256"
+          # The APK must carry the permanent key (fingerprint C0:22:CF:61:...:D0:DD:37:14)
+          grep -qi "c022cf613ca1914453570fb4e1e032a7cae1844ca01a9df28d6e2612d0dd3714" "$RUNNER_TEMP/certs.txt"
+          echo "Real AdMob id found in dex files:"
+          for d in $(unzip -Z1 "$APK" | grep '^classes.*\.dex$'); do unzip -p "$APK" "$d" | strings | grep -c "ca-app-pub-2753919919349152" || true; done
       - name: Publish
         run: |
           VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)
