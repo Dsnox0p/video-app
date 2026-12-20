@@ -153,7 +153,7 @@ class PlayerBackground(context: Context, theme: Int = 0) : View(context) {
         c.drawColor(Color.parseColor("#04030F"))
         val cx = w / 2f
         val cy = h * 0.42f
-        val f = min(w, h * 0.7f) * 0.5f
+        val f = min(w, h * 0.7f) * 0.72f
         glow(c, cx, cy, f * (0.9f + 0.5f * pulse), Color.parseColor("#FFB347"), 0.35f + 0.35f * pulse)
         glow(c, cx, cy, f * 2.0f, Color.parseColor("#6A3DFF"), 0.25f)
         val tilt = 0.38f
