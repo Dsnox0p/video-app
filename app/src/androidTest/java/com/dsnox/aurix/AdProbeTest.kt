@@ -22,12 +22,12 @@ class AdProbeTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private fun say(text: String) = Log.i("ADPROBE", text)
 
-    private fun banner(label: String, id: String) {
+    private fun banner(label: String, id: String, size: AdSize = AdSize.BANNER) {
         val done = CountDownLatch(1)
-        var result = "no answer in 40s"
+        var result = "no answer in 20s"
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val view = AdView(context)
-            view.setAdSize(AdSize.BANNER)
+            view.setAdSize(size)
             view.adUnitId = id
             view.adListener = object : AdListener() {
                 override fun onAdLoaded() { result = "LOADED"; done.countDown() }
@@ -37,13 +37,13 @@ class AdProbeTest {
             }
             view.loadAd(AdRequest.Builder().build())
         }
-        done.await(40, TimeUnit.SECONDS)
+        done.await(20, TimeUnit.SECONDS)
         say("banner $label ($id): $result")
     }
 
     private fun interstitial(label: String, id: String) {
         val done = CountDownLatch(1)
-        var result = "no answer in 40s"
+        var result = "no answer in 20s"
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             InterstitialAd.load(context, id, AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: InterstitialAd) { result = "LOADED"; done.countDown() }
@@ -52,7 +52,7 @@ class AdProbeTest {
                 }
             })
         }
-        done.await(40, TimeUnit.SECONDS)
+        done.await(20, TimeUnit.SECONDS)
         say("interstitial $label ($id): $result")
     }
 
@@ -60,6 +60,10 @@ class AdProbeTest {
         val ready = CountDownLatch(1)
         InstrumentationRegistry.getInstrumentation().runOnMainSync { MobileAds.initialize(context) { ready.countDown() } }
         say("sdk init: ${ready.await(60, TimeUnit.SECONDS)}")
+        val widthDp = (context.resources.displayMetrics.run { widthPixels / density }).toInt()
+        val slim = AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp)
+        say("slim banner size: ${slim.width}x${slim.height} dp")
+        banner("SLIM TEST", Config.TEST_BANNER, slim)
         banner("TEST", Config.TEST_BANNER)
         banner("REAL", "ca-app-pub-2753919919349152/3725365155")
         interstitial("TEST", Config.TEST_INTERSTITIAL)
