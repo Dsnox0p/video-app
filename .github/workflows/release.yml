@@ -1,8 +1,9 @@
 name: Release APK
-# Run by hand: Actions → Release APK → Run workflow. It builds the real-ads APK and signs it with the
-# permanent key that is stored in the repository secrets.
+# Starts when a tag named release-<something> is pushed. It builds the real-ads APK and signs it with
+# the permanent key that is stored in the repository secrets.
 on:
-  workflow_dispatch:
+  push:
+    tags: ['release-*']
 permissions:
   contents: write
 jobs:
@@ -41,6 +42,7 @@ jobs:
       - name: Publish
         run: |
           VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)
+          # The expected signing key: C0:22:CF:61:...:D0:DD:37:14
           cp app/build/outputs/apk/release/app-release.apk nova-player-$VERSION.apk
           gh release create "v$VERSION" "nova-player-$VERSION.apk" --target "${{ github.sha }}" \
             --title "Nova Player $VERSION" --notes "Release build, signed with the permanent key."
