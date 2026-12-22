@@ -1,6 +1,7 @@
 package com.dsnox.aurix
 
 import android.content.Context
+import android.content.Intent
 import java.security.SecureRandom
 
 /**
@@ -35,6 +36,26 @@ object Invite {
     }
 
     fun friends(context: Context) = context.getSharedPreferences("invite", Context.MODE_PRIVATE).getInt("friends", 0)
+
+    /** Opens the share sheet with this app's own APK, the invite code and the download link. */
+    fun shareApp(activity: android.app.Activity) {
+        val code = code(activity)
+        val text = shareText(code, Remote.shareLink(activity))
+        val send = Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT, text)
+        val uri = runCatching {
+            val dir = java.io.File(activity.cacheDir, "share").apply { mkdirs() }
+            val copy = java.io.File(dir, "Nova-Player.apk")
+            java.io.File(activity.applicationInfo.sourceDir).copyTo(copy, overwrite = true)
+            androidx.core.content.FileProvider.getUriForFile(activity, "${activity.packageName}.share", copy)
+        }.getOrNull()
+        if (uri != null) {
+            send.setType("application/vnd.android.package-archive").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } else {
+            send.setType("text/plain")
+        }
+        activity.startActivity(Intent.createChooser(send, "Invite friends"))
+    }
 
     fun shareText(code: String, link: String = Config.SHARE_LINK) = "Nova Player is a free video and music player with a private folder.\n" +
         "Join with my invite code $code: you get $JOINER_HOURS hours of free ad-free VIP, and I get 1 day.\n" +

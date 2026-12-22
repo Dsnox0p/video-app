@@ -189,17 +189,11 @@ class SettingsActivity : ComponentActivity() {
         link(R.drawable.ic_telegram, "Join our Telegram", Remote.link(this, "telegram", Config.TELEGRAM_URL))
         link(R.drawable.ic_youtube, "YouTube channel", Remote.link(this, "youtube", Config.YOUTUBE_URL))
         link(R.drawable.ic_instagram, "Follow us on Instagram", Remote.link(this, "instagram", Config.INSTAGRAM_URL))
-        link(R.drawable.ic_donate, "Donate", Remote.link(this, "donate", Config.DONATE_URL))
         link(R.drawable.ic_web, "Official website", Remote.link(this, "website", Config.WEBSITE_URL))
         card(R.drawable.ic_update, "Check for update") {
             runCatching {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Remote.link(this, "updateUrl", Config.SHARE_LINK))))
             }
-        }
-        card(R.drawable.ic_share, "Share Nova Player") {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
-                "Nova Player: ${Remote.shareLink(this)}")
-            startActivity(Intent.createChooser(send, "Share"))
         }
         card(R.drawable.ic_info, "Privacy policy") { startActivity(Intent(this, PrivacyActivity::class.java)) }
         if (Consent.canChange(this)) card(R.drawable.ic_info, "Ad privacy choices") { Consent.change(this) }

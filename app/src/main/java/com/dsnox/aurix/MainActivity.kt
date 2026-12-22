@@ -61,6 +61,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onDestroy() {
+        if (::adapter.isInitialized) adapter.destroyAds()
+        super.onDestroy()
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         store = Store(this)

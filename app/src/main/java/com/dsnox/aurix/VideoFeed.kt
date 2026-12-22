@@ -12,6 +12,8 @@ import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import coil.request.videoFrameMillis
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 
 sealed class Item {
     /** Any custom block such as the history strip or the tabs. */
@@ -19,6 +21,8 @@ sealed class Item {
     class Month(val name: String) : Item()
     class Folder(val name: String, val count: Int) : Item()
     class Clip(val video: Video, val resume: Long) : Item()
+    /** A big 300x250 ad between videos; the number says which slot it is so its view can be kept. */
+    class Ad(val slot: Int) : Item()
 }
 
 /** Thumbnail with the duration in a corner and a progress line for partly watched videos. */
@@ -58,9 +62,44 @@ class FeedAdapter(
     var selected: Set<String> = emptySet()
     var pick: (Video) -> Unit = {}
 
+    private val adViews = HashMap<Int, FrameLayout>()
+
     fun submit(list: List<Item>) {
-        items = list
+        items = withAds(list)
         notifyDataSetChanged()
+    }
+
+    /** One big ad after the 3rd video, then one after every 8 more, at most 5 in a list. */
+    private fun withAds(list: List<Item>): List<Item> {
+        val out = ArrayList<Item>(list.size + 5)
+        var clips = 0
+        var slot = 0
+        for (item in list) {
+            out += item
+            if (item is Item.Clip) {
+                clips++
+                if (slot < 5 && (clips == 3 || (clips > 3 && (clips - 3) % 8 == 0))) out += Item.Ad(slot++)
+            }
+        }
+        return out
+    }
+
+    /** The same ad view is used each time its row comes back on screen, so scrolling does not reload it. */
+    private fun adRow(c: Context, slot: Int): View {
+        val activity = c as? android.app.Activity ?: return View(c)
+        val frame = adViews.getOrPut(slot) {
+            FrameLayout(c).apply {
+                setPadding(0, c.dp(8), 0, c.dp(8))
+                Ads.banner(activity, this, AdSize.MEDIUM_RECTANGLE)
+            }
+        }
+        (frame.parent as? ViewGroup)?.removeView(frame)
+        return frame
+    }
+
+    fun destroyAds() {
+        adViews.values.forEach { (it.getChildAt(0) as? AdView)?.destroy() }
+        adViews.clear()
     }
 
     /** Out of 6 columns: folders sit three to a row, grid videos two. */
@@ -86,6 +125,7 @@ class FeedAdapter(
             is Item.Month -> c.label(item.name, 17f).apply { setPadding(c.dp(16), c.dp(12), 0, c.dp(4)) }
             is Item.Folder -> folderTile(c, item)
             is Item.Clip -> if (grid) card(c, item) else row(c, item)
+            is Item.Ad -> adRow(c, item.slot)
         })
     }
 

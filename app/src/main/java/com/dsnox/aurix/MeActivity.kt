@@ -109,11 +109,7 @@ class MeActivity : ComponentActivity() {
         }
         entry("Settings", R.drawable.ic_settings) { go<SettingsActivity>() }
         entry("Recycle Bin", R.drawable.ic_trash) { go<TrashActivity>() }
-        entry("Share app", R.drawable.ic_share) {
-            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,
-                "Nova Player: https://github.com/Dsnox0p/video-app/releases")
-            startActivity(Intent.createChooser(send, "Share"))
-        }
+        entry("Invite friends, free VIP", R.drawable.ic_refer) { Invite.shareApp(this) }
         entry("Help", R.drawable.ic_help) {
             AlertDialog.Builder(this).setTitle(I18n.tr("Help")).setMessage(
                 "Swipe left or right on the video: seek.\nLeft side up or down: brightness.\nRight side: volume.\n" +
