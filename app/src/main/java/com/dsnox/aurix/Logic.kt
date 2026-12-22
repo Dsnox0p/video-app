@@ -83,4 +83,30 @@ object Logic {
     /** App open ads: only after really being away, not too often, and not with a stale ad. */
     fun appOpenAllowed(away: Long, sinceShown: Long, adAge: Long, minAway: Long, gap: Long): Boolean =
         away >= minAway && sinceShown >= gap && adAge < 4 * 60 * 60_000L
+
+    /** The software boost for 0 to 100 percent, in millibels; 100 percent is 1200 (about 12 dB). */
+    fun boostMillibels(percent: Int): Int = percent.coerceIn(0, 100) * 12
+
+    /** A band level from a -1..1 amount, scaled to what the phone's equalizer allows. */
+    fun bandLevel(fraction: Float, min: Int, max: Int): Int {
+        val f = fraction.coerceIn(-1f, 1f)
+        return if (f >= 0f) (f * max).toInt() else (-f * min).toInt()
+    }
+
+    /** The four DJ sound shapes, five points each from the lowest to the highest band. */
+    val DJ_CURVES = listOf(
+        floatArrayOf(-0.1f, 0.1f, 0.4f, 0.5f, 0.1f),   // Vocals
+        floatArrayOf(0.6f, 0.4f, 0f, -0.1f, 0f),       // Bass
+        floatArrayOf(0.1f, 0.2f, 0.1f, 0f, -0.1f),     // Smooth
+        floatArrayOf(0.9f, 0.6f, 0.1f, -0.2f, -0.2f),  // Low end
+    )
+
+    /** The value of a five-point curve for band [index] out of [count] bands, with a straight line between points. */
+    fun curveAt(curve: FloatArray, index: Int, count: Int): Float {
+        if (count <= 1) return curve[0]
+        val at = index.toFloat() / (count - 1) * (curve.size - 1)
+        val low = at.toInt().coerceIn(0, curve.size - 1)
+        val high = (low + 1).coerceAtMost(curve.size - 1)
+        return curve[low] + (curve[high] - curve[low]) * (at - low)
+    }
 }

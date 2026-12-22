@@ -4,7 +4,9 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.Context
 import android.media.audiofx.BassBoost
+import kotlin.math.max
 import android.media.audiofx.Equalizer
+import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
 import android.media.audiofx.Virtualizer
 import androidx.annotation.OptIn
@@ -76,7 +78,13 @@ class MusicService : MediaSessionService() {
             ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(
                 // Only items from the phone's media library are accepted.
                 mediaItems.filter { it.mediaId.startsWith("content://media/") }
-                    .map { it.buildUpon().setUri(it.mediaId).build() })
+                    .map {
+                        it.buildUpon().setUri(it.mediaId)
+                            // The lock screen and notification show a turntable picture.
+                            .setMediaMetadata(it.mediaMetadata.buildUpon()
+                                .setArtworkData(TurntableArt.png, androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER).build())
+                            .build()
+                    })
         }).build()
         instance = this
         runCatching { applySaved() }
@@ -97,6 +105,7 @@ class MusicService : MediaSessionService() {
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var reverb: PresetReverb? = null
+    private var loudness: LoudnessEnhancer? = null
 
     private fun sessionId() = (session!!.player as ExoPlayer).audioSessionId
 
@@ -115,6 +124,7 @@ class MusicService : MediaSessionService() {
         if (fx.getInt("bass", 0) > 0) setBass(fx.getInt("bass", 0))
         if (fx.getInt("virtual", 0) > 0) setVirtual(fx.getInt("virtual", 0))
         if (fx.getInt("reverb", 0) > 0) setReverb(fx.getInt("reverb", 0))
+        if (fx.getInt("boost", 0) > 0) setBoost(fx.getInt("boost", 0))
     }
 
     /** The equalizer's bands and presets, or null if this phone has no equalizer. */
@@ -162,6 +172,52 @@ class MusicService : MediaSessionService() {
     fun virtualLevel() = fx.getInt("virtual", 0)
     fun reverbIndex() = fx.getInt("reverb", 0)
 
+    fun boostLevel() = fx.getInt("boost", 0)
+    fun trebleLevel() = fx.getInt("treble", 0)
+    fun djMode() = fx.getInt("djMode", -1)
+
+    /** Software volume boost, 0 to 100 percent. 100 percent is [BOOST_MAX_MB] millibels, about 12 dB. */
+    fun setBoost(percent: Int) {
+        try {
+            val p = percent.coerceIn(0, 100)
+            val l = loudness ?: LoudnessEnhancer(sessionId()).also { loudness = it }
+            l.setTargetGain(Logic.boostMillibels(p))
+            l.enabled = p > 0
+            fx.edit().putInt("boost", p).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    /** Raises or lowers the two highest bands, -100 to 100 percent of what this phone allows. */
+    fun setTreble(percent: Int) {
+        try {
+            val eq = equalizer()
+            val range = eq.bandLevelRange
+            val level = Logic.bandLevel(percent / 100f, range[0].toInt(), range[1].toInt())
+            val n = eq.numberOfBands.toInt()
+            for (i in max(0, n - 2) until n) eq.setBandLevel(i.toShort(), level.toShort())
+            eq.enabled = true
+            fx.edit().putBoolean("on", true).putInt("treble", percent).putInt("preset", -1).putString("levels", levels(eq)).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
+
+    /** One of the DJ sound shapes: 0 Vocals, 1 Bass, 2 Smooth, 3 Low end. */
+    fun setDjMode(index: Int) {
+        try {
+            val eq = equalizer()
+            val range = eq.bandLevelRange
+            val n = eq.numberOfBands.toInt()
+            for (i in 0 until n) {
+                val fraction = Logic.curveAt(Logic.DJ_CURVES[index.coerceIn(0, Logic.DJ_CURVES.lastIndex)], i, n)
+                eq.setBandLevel(i.toShort(), Logic.bandLevel(fraction, range[0].toInt(), range[1].toInt()).toShort())
+            }
+            eq.enabled = true
+            fx.edit().putBoolean("on", true).putInt("djMode", index).putInt("preset", -1).putString("levels", levels(eq)).apply()
+        } catch (_: RuntimeException) {
+        }
+    }
+
     fun setBass(strength: Int) {
         try {
             val b = bassBoost ?: BassBoost(0, sessionId()).also { bassBoost = it }
@@ -205,6 +261,7 @@ class MusicService : MediaSessionService() {
         bassBoost?.release()
         virtualizer?.release()
         reverb?.release()
+        loudness?.release()
         session?.run {
             player.release()
             release()

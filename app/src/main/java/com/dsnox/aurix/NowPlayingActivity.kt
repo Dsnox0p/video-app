@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
@@ -46,13 +47,17 @@ import coil.request.ImageRequest
 import com.google.common.util.concurrent.ListenableFuture
 import kotlin.math.max
 
-/** The full music screen: a turning record with a live spectrum, controls, equalizer, queue and player themes. */
+/** The full music screen: a turning record with a live spectrum, controls, equalizer and queue. */
 class NowPlayingActivity : ComponentActivity() {
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var store: MusicStore
-    private lateinit var wallpaper: PlayerBackground
+    private var dj: ImageView? = null
+    private val deviceCallback = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = djState()
+        override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = djState()
+    }
     private lateinit var vinyl: VinylView
     private lateinit var titleView: TextView
     private lateinit var artistView: TextView
@@ -100,7 +105,6 @@ class NowPlayingActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         store = MusicStore(this)
-        wallpaper = PlayerBackground(this, ui.getInt("theme", 0)).apply { demo = false }
         vinyl = VinylView(this)
         titleView = label("", 17f).apply {
             gravity = Gravity.CENTER
@@ -130,6 +134,7 @@ class NowPlayingActivity : ComponentActivity() {
             addView(button(R.drawable.ic_plus, "Add to playlist") { addToPlaylist() })
             addView(button(R.drawable.ic_moon, "Sleep timer") { sleepTimer() })
             addView(button(R.drawable.ic_eq, "Equalizer") { equalizerSheet() })
+            addView(button(R.drawable.ic_dj, "DJ mode") { openDj() }.also { dj = it })
             addView(button(R.drawable.ic_more, "More") { menuSheet() })
         }
 
@@ -200,8 +205,9 @@ class NowPlayingActivity : ComponentActivity() {
         }
         layer = FrameLayout(this).apply { visibility = View.GONE }
         setContentView(FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-            addView(wallpaper, FrameLayout.LayoutParams(-1, -1))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#1B1220"), Color.parseColor("#07050A")))
             addView(page, FrameLayout.LayoutParams(-1, -1))
             addView(layer, FrameLayout.LayoutParams(-1, -1))
         })
@@ -222,10 +228,23 @@ class NowPlayingActivity : ComponentActivity() {
             } else refresh()
         }, mainExecutor)
         handler.post(tick)
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(deviceCallback, handler)
+        djState()
+    }
+
+    /** The DJ button is bright only while a Bluetooth speaker or headset is connected. */
+    private fun djState() {
+        dj?.alpha = if (Bluetooth.connected(this)) 1f else 0.35f
+    }
+
+    private fun openDj() {
+        if (Bluetooth.connected(this)) startActivity(Intent(this, DjActivity::class.java))
+        else toast("Connect a Bluetooth speaker to use DJ mode")
     }
 
     override fun onStop() {
         super.onStop()
+        getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceCallback)
         handler.removeCallbacks(tick)
         controller?.removeListener(listener)
         controller = null
@@ -380,7 +399,6 @@ class NowPlayingActivity : ComponentActivity() {
         box.addView(row(R.drawable.ic_audio, "Set as ringtone") { closeSheet(); ringtone() })
         box.addView(row(R.drawable.ic_plus, "Add to playlist") { closeSheet(); addToPlaylist() })
         box.addView(row(null, "Speed play", String.format(java.util.Locale.US, "%.1fx", speed)) { closeSheet(); speedChoice() })
-        box.addView(row(R.drawable.ic_star, "Player theme") { themeSheet() })
         box.addView(row(R.drawable.ic_info, "File info") { closeSheet(); fileInfo() })
         openSheet(box)
     }
@@ -602,61 +620,6 @@ class NowPlayingActivity : ComponentActivity() {
         openSheet(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) }.let { scroll ->
             FrameLayout(this).apply { addView(scroll) }
         })
-    }
-
-    fun themeSheet() {
-        val unlocked = ui.getStringSet("unlocked", setOf("0", "1")) ?: setOf("0", "1")
-        val current = ui.getInt("theme", 0)
-        val box = sheetBox()
-        box.addView(label("Player themes", 18f).apply { setPadding(dp(20), dp(8), dp(20), dp(10)) })
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(12), 0) }
-        PlayerBackground.NAMES.chunked(2).forEachIndexed { rowIndex, names ->
-            val line = LinearLayout(this)
-            names.forEachIndexed { col, name ->
-                val index = rowIndex * 2 + col
-                val open = index.toString() in unlocked
-                line.addView(LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    addView(FrameLayout(context).apply {
-                        background = rounded(Color.BLACK, 14)
-                        clipToOutline = true
-                        addView(PlayerBackground(context, index), FrameLayout.LayoutParams(-1, -1))
-                        addView(label(name, 14f).apply {
-                            gravity = Gravity.CENTER
-                            typeface = Typeface.DEFAULT_BOLD
-                        }, FrameLayout.LayoutParams(-1, -1))
-                    }, LinearLayout.LayoutParams(dp(150), dp(110)))
-                    addView(label(if (index == current) "In use" else if (open) "Use" else "Explore (AD)", 14f,
-                        if (index == current) Color.parseColor("#B07090") else Color.WHITE).apply {
-                        gravity = Gravity.CENTER
-                        typeface = Typeface.DEFAULT_BOLD
-                        background = rounded(if (index == current) Color.parseColor("#5A2338") else Color.parseColor("#FF2E78"), 18)
-                        setOnClickListener {
-                            when {
-                                index == current -> {}
-                                open -> { choose(index); closeSheet() }
-                                else -> Ads.watchToUnlock(this@NowPlayingActivity) {
-                                    ui.edit().putStringSet("unlocked", unlocked + index.toString()).apply()
-                                    choose(index)
-                                    toast("${PlayerBackground.NAMES[index]} unlock ho gaya")
-                                }
-                            }
-                        }
-                    }, LinearLayout.LayoutParams(dp(130), dp(36)).apply { topMargin = dp(8) })
-                }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(12)) })
-            }
-            if (names.size == 1) line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-            grid.addView(line)
-        }
-        box.addView(ScrollView(this).apply { addView(grid) },
-            LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.5f).toInt()))
-        openSheet(box)
-    }
-
-    private fun choose(index: Int) {
-        ui.edit().putInt("theme", index).apply()
-        wallpaper.theme = index
     }
 
     private companion object {
