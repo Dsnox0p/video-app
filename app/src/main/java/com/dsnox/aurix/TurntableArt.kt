@@ -39,6 +39,8 @@ object TurntableArt {
         val cy = 276f
         p.color = Color.parseColor("#33000000")
         c.drawCircle(cx + 6f, cy + 10f, 186f, p)
+        // A gradient is dimmed by the paint's own alpha, so it goes back to full first.
+        p.alpha = 255
         p.shader = RadialGradient(cx, cy, 186f, Color.parseColor("#2A2A2E"), Color.parseColor("#050506"), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, 184f, p)
         p.shader = null
@@ -56,6 +58,7 @@ object TurntableArt {
         c.drawArc(RectF(cx - 184f, cy - 184f, cx + 184f, cy + 184f), -60f, 40f, true, p)
         c.drawArc(RectF(cx - 184f, cy - 184f, cx + 184f, cy + 184f), 120f, 40f, true, p)
         // The label and the hole.
+        p.alpha = 255
         p.shader = LinearGradient(cx - 60f, cy - 60f, cx + 60f, cy + 60f, Color.parseColor("#FF7AA0"), Color.parseColor("#E8365D"), Shader.TileMode.CLAMP)
         c.drawCircle(cx, cy, 62f, p)
         p.shader = null
