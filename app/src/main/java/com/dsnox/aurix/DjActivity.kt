@@ -267,11 +267,12 @@ class DjActivity : ComponentActivity() {
             addView(knobLabel, LinearLayout.LayoutParams(dp(170), -2))
         }
         fun switchRow(name: String, on: Boolean, change: (Boolean) -> Unit) = LinearLayout(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             background = neo(26)
-            setPadding(dp(14), dp(6), dp(8), dp(6))
-            addView(label(name, 12f, Color.parseColor("#C9C9CF")).apply { typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(NeoSwitch(context, on, change), LinearLayout.LayoutParams(dp(78), dp(36)))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            addView(label(name, 12f, Color.parseColor("#C9C9CF")).apply { typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER })
+            addView(NeoSwitch(context, on, change), LinearLayout.LayoutParams(dp(86), dp(36)).apply { topMargin = dp(6) })
         }
         val speedText = label("SPEED  1.00x", 12f, MUTED).apply { gravity = Gravity.CENTER }
         val speed = SeekBar(this).apply {

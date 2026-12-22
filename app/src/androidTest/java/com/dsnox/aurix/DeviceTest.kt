@@ -367,6 +367,16 @@ class DeviceTest {
         }
     }
 
+    /** The lock-screen picture is a real picture of a record on a turntable. */
+    @Test(timeout = 60_000) fun turntablePictureDraws() {
+        val art = TurntableArt.draw()
+        val colours = HashSet<Int>()
+        for (x in 0 until art.width step 8) for (y in 0 until art.height step 8) colours += art.getPixel(x, y)
+        org.junit.Assert.assertTrue("only ${colours.size} colours", colours.size > 60)
+        org.junit.Assert.assertTrue(TurntableArt.png.size > 5_000)
+        log("lock-art", art, 400)
+    }
+
     /** The DJ screen draws; "preview" lets it open without a Bluetooth speaker, which the emulator does not have. */
     @Test(timeout = 90_000) fun djScreenOpens() {
         ActivityScenario.launch<DjActivity>(Intent(context, DjActivity::class.java).putExtra("preview", true)).use {
