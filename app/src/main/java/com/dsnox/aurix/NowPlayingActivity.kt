@@ -646,6 +646,7 @@ class NowPlayingActivity : ComponentActivity() {
                     }, LinearLayout.LayoutParams(dp(130), dp(36)).apply { topMargin = dp(8) })
                 }, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(12)) })
             }
+            if (names.size == 1) line.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
             grid.addView(line)
         }
         box.addView(ScrollView(this).apply { addView(grid) },

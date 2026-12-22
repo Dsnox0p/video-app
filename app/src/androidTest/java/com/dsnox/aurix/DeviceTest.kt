@@ -293,12 +293,12 @@ class DeviceTest {
         }
     }
 
-    /** Draws each of the six player scenes with a pretend beat and checks that they are real pictures. */
+    /** Draws each of the eleven player scenes with a pretend beat and checks that they are real pictures. */
     @Test(timeout = 120_000) fun playerScenesDraw() {
-        val sheet = android.graphics.Bitmap.createBitmap(6 * 180, 320, android.graphics.Bitmap.Config.ARGB_8888)
+        val sheet = android.graphics.Bitmap.createBitmap(6 * 180, 2 * 320, android.graphics.Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(sheet)
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            repeat(6) { i ->
+            repeat(PlayerBackground.NAMES.size) { i ->
                 val view = PlayerBackground(context, i)
                 view.measure(android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY),
                     android.view.View.MeasureSpec.makeMeasureSpec(320, android.view.View.MeasureSpec.EXACTLY))
@@ -308,9 +308,10 @@ class DeviceTest {
                 val colours = HashSet<Int>()
                 for (x in 0 until 180 step 6) for (y in 0 until 320 step 6) colours += one.getPixel(x, y)
                 org.junit.Assert.assertTrue("scene $i has ${colours.size} colours", colours.size > 40)
-                canvas.drawBitmap(one, i * 180f, 0f, null)
+                canvas.drawBitmap(one, (i % 6) * 180f, (i / 6) * 320f, null)
             }
         }
+        org.junit.Assert.assertEquals(11, PlayerBackground.NAMES.size)
         log("np-scenes", sheet, 900)
     }
 
