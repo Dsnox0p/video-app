@@ -64,7 +64,10 @@ class InviteActivity : ComponentActivity() {
         val earned = Invite.days(friends)
         val content = column().apply { setPadding(dp(16), dp(8), dp(16), dp(28)) }
 
-        content.addView(iconButton(R.drawable.ic_back, "Back") { finish() })
+        content.addView(FrameLayout(this).apply {
+            addView(iconButton(R.drawable.ic_back, "Back") { finish() },
+                FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
+        }, LinearLayout.LayoutParams(-1, dp(52)))
         content.addView(label("Invite Friends", 32f).apply {
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -137,7 +140,9 @@ class InviteActivity : ComponentActivity() {
                     setPadding(dp(10), 0, 0, 0)
                 })
             })
-            addView(label("1 friend = 1 day VIP", 13f, Color.parseColor("#6B4A12")))
+            addView(label("1 friend = 1 day VIP", 13f, Color.parseColor("#6B4A12")).apply {
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-2, -2))
             setOnClickListener {
                 Invite.shareApp(this@InviteActivity)
             }
