@@ -398,7 +398,7 @@ class DeviceTest {
         ActivityScenario.launch(CleanActivity::class.java).use { Thread.sleep(6000) }
     }
 
-    private fun clip() = video("clip-test.mp4").also { uri ->
+    private fun clip() = video("clip-${System.nanoTime()}.mp4").also { uri ->
         context.contentResolver.openOutputStream(uri, "wt")!!.use { out ->
             InstrumentationRegistry.getInstrumentation().context.assets.open("clip.mp4").use { it.copyTo(out) }
         }
