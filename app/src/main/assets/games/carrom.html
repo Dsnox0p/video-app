@@ -1,0 +1,32 @@
+<!doctype html><html data-game="carrom"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Carrom Strike</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById("c"),x=c.getContext("2d"),W=360,H=540;Nova.size(c,W,H);
+
+const BX=10,BY=70,BS=340,CR=11,SR=15,PK=22;let co,st,shots,score,drag,moving,raf,dead=false,msg='';
+const pockets=[[BX,BY],[BX+BS,BY],[BX,BY+BS],[BX+BS,BY+BS]];
+function setup(){co=[{x:BX+BS/2,y:BY+BS/2,vx:0,vy:0,t:'q',r:CR,m:1}];
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;co.push({x:BX+BS/2+Math.cos(a)*24,y:BY+BS/2+Math.sin(a)*24,vx:0,vy:0,t:i%2?'w':'b',r:CR,m:1})}
+ for(let i=0;i<12;i++){const a=i*Math.PI/6+.26;co.push({x:BX+BS/2+Math.cos(a)*46,y:BY+BS/2+Math.sin(a)*46,vx:0,vy:0,t:i%2?'w':'b',r:CR,m:1})}}
+function ready(){st={x:BX+BS/2,y:BY+BS-40,vx:0,vy:0,t:'s',r:SR,m:1.6};}
+function start(){setup();ready();shots=15;score=0;drag=null;moving=false;dead=false;msg='';Nova.score(0);Nova.mid(shots+' shots');cancelAnimationFrame(raf);loop()}
+function loop(){if(dead)return;step();draw();if(!dead)raf=requestAnimationFrame(loop)}
+function all(){return co.concat([st])}
+function step(){if(!moving)return;const a=all();
+ a.forEach(o=>{o.x+=o.vx;o.y+=o.vy;o.vx*=.985;o.vy*=.985;if(Math.hypot(o.vx,o.vy)<.06){o.vx=0;o.vy=0}
+  if(o.x<BX+o.r){o.x=BX+o.r;o.vx=-o.vx*.8}if(o.x>BX+BS-o.r){o.x=BX+BS-o.r;o.vx=-o.vx*.8}if(o.y<BY+o.r){o.y=BY+o.r;o.vy=-o.vy*.8}if(o.y>BY+BS-o.r){o.y=BY+BS-o.r;o.vy=-o.vy*.8}});
+ for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){const p=a[i],q=a[j],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),m=p.r+q.r;if(d<m&&d>0){const nx=dx/d,ny=dy/d,ov=(m-d)/2;p.x-=nx*ov;p.y-=ny*ov;q.x+=nx*ov;q.y+=ny*ov;const rv=(q.vx-p.vx)*nx+(q.vy-p.vy)*ny;if(rv<0){const j2=-(1.9)*rv/(1/p.m+1/q.m);p.vx-=j2*nx/p.m;p.vy-=j2*ny/p.m;q.vx+=j2*nx/q.m;q.vy+=j2*ny/q.m}}}
+ let foul=false;co=co.filter(o=>{if(pockets.some(p=>Math.hypot(o.x-p[0],o.y-p[1])<PK)){score+=o.t=='q'?50:o.t=='w'?20:10;Nova.score(score);return false}return true});
+ if(pockets.some(p=>Math.hypot(st.x-p[0],st.y-p[1])<PK)){foul=true;score=Math.max(0,score-10);Nova.score(score)}
+ if(all().every(o=>!o.vx&&!o.vy)){moving=false;ready();msg=foul?'Foul! -10':'';Nova.mid(shots+' shots');if(!co.length){dead=true;score+=shots*20;Nova.score(score);draw();Nova.over(score);document.querySelector('#msg h1').textContent='Board cleared!'}else if(shots<=0){dead=true;draw();Nova.over(score)}}}
+function draw(){x.fillStyle='#10161d';x.fillRect(0,0,W,H);x.fillStyle='#6b3f1d';x.fillRect(BX-8,BY-8,BS+16,BS+16);x.fillStyle='#f1d19a';x.fillRect(BX,BY,BS,BS);
+ x.strokeStyle='#7a4a1c';x.lineWidth=2;x.strokeRect(BX+30,BY+30,BS-60,BS-60);x.beginPath();x.arc(BX+BS/2,BY+BS/2,44,0,7);x.stroke();x.beginPath();x.arc(BX+BS/2,BY+BS/2,6,0,7);x.fillStyle='#dc2626';x.fill();
+ x.beginPath();x.moveTo(BX+60,BY+BS-40);x.lineTo(BX+BS-60,BY+BS-40);x.stroke();
+ x.fillStyle='#111';pockets.forEach(p=>{x.beginPath();x.arc(p[0],p[1],PK-2,0,7);x.fill()});
+ co.forEach(o=>{x.fillStyle=o.t=='q'?'#dc2626':o.t=='w'?'#f8fafc':'#111827';x.beginPath();x.arc(o.x,o.y,o.r,0,7);x.fill();x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=1.5;x.stroke();x.fillStyle='rgba(255,255,255,.25)';x.beginPath();x.arc(o.x-3,o.y-3,3,0,7);x.fill()});
+ x.fillStyle='#2563eb';x.beginPath();x.arc(st.x,st.y,SR,0,7);x.fill();x.strokeStyle='#bfdbfe';x.lineWidth=2;x.stroke();
+ if(drag){const dx=st.x-drag.x,dy=st.y-drag.y,d=Math.min(Math.hypot(dx,dy),120);const a=Math.atan2(dy,dx);x.strokeStyle='rgba(37,99,235,.8)';x.setLineDash([6,6]);x.lineWidth=3;x.beginPath();x.moveTo(st.x,st.y);x.lineTo(st.x+Math.cos(a)*d*2.2,st.y+Math.sin(a)*d*2.2);x.stroke();x.setLineDash([]);x.strokeStyle='#fff';x.beginPath();x.moveTo(st.x,st.y);x.lineTo(st.x-Math.cos(a)*d,st.y-Math.sin(a)*d);x.stroke()}
+ x.fillStyle='#8a97a6';x.font='14px system-ui';x.textAlign='center';x.fillText(msg||'Pull back from the blue striker and release',W/2,BY+BS+36);x.fillText('Tap the baseline to move the striker',W/2,BY+BS+58);x.textAlign='left'}
+c.addEventListener('pointerdown',e=>{if(moving||dead)return;const q=Nova.pos(c,e);if(Math.hypot(q.x-st.x,q.y-st.y)<46){drag=q;c.setPointerCapture(e.pointerId)}else if(Math.abs(q.y-st.y)<34&&q.x>BX+40&&q.x<BX+BS-40){st.x=q.x;draw()}});
+c.addEventListener('pointermove',e=>{if(drag){drag=Nova.pos(c,e);draw()}});
+c.addEventListener('pointerup',e=>{if(!drag)return;const q=Nova.pos(c,e);let dx=st.x-q.x,dy=st.y-q.y;const d=Math.hypot(dx,dy);drag=null;if(d<12){draw();return}const k=Math.min(d,120)/120*26;st.vx=dx/d*k;st.vy=dy/d*k;shots--;moving=true;msg=''});
+Nova.restart=start;start();
+
+</script></body></html>

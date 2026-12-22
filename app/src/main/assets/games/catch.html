@@ -1,0 +1,17 @@
+<!doctype html><html data-game="catch"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Fruit Catch</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById("c"),x=c.getContext("2d"),W=360,H=540;Nova.size(c,W,H);
+
+const GOOD=[['#ef4444','🍎'],['#f59e0b','🍊'],['#facc15','🍌'],['#a855f7','🍇']];let bx,it,score,lives,t,raf,tx,dead=false,ps;
+function start(){bx=W/2;tx=bx;it=[];ps=[];score=0;lives=3;t=0;dead=false;Nova.score(0);cancelAnimationFrame(raf);loop()}
+function loop(){if(dead)return;step();draw();if(!dead)raf=requestAnimationFrame(loop)}
+function hurt(){lives--;if(lives<=0){dead=true;draw();Nova.over(score)}}
+function step(){t++;bx+=(tx-bx)*.35;if(t%Math.max(22,54-Math.floor(t/100))==0){const r=Math.random(),k=r<.18?'rock':r<.26?'gold':'good';it.push({x:30+Math.random()*(W-60),y:-20,vy:2.4+Math.random()*1.4+Math.min(3,t/1200),k,g:Nova.rand(GOOD.length)})}
+ it.forEach(o=>{o.y+=o.vy;if(o.y>H-86&&o.y<H-56&&Math.abs(o.x-bx)<46){o.dead=1;if(o.k=='rock'){hurt();ps.push({x:o.x,y:o.y,l:20,c:'#9ca3af'})}else{score+=o.k=='gold'?30:10;Nova.score(score)}}else if(o.y>H+20){o.dead=1;if(o.k!='rock')hurt()}});it=it.filter(o=>!o.dead);ps.forEach(p=>p.l--);ps=ps.filter(p=>p.l>0)}
+function draw(){const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#fde68a');bg.addColorStop(1,'#86efac');x.fillStyle=bg;x.fillRect(0,0,W,H);
+ x.font='30px system-ui';x.textAlign='center';it.forEach(o=>{if(o.k=='rock'){x.fillStyle='#6b7280';x.beginPath();x.arc(o.x,o.y,15,0,7);x.fill();x.fillStyle='#9ca3af';x.beginPath();x.arc(o.x-4,o.y-4,5,0,7);x.fill()}else if(o.k=='gold'){x.fillStyle='#facc15';x.beginPath();x.arc(o.x,o.y,15,0,7);x.fill();x.fillStyle='#a16207';x.font='bold 18px system-ui';x.fillText('★',o.x,o.y+6);x.font='30px system-ui'}else{x.fillStyle=GOOD[o.g][0];x.beginPath();x.arc(o.x,o.y,15,0,7);x.fill();x.fillStyle='rgba(255,255,255,.4)';x.beginPath();x.arc(o.x-5,o.y-5,4,0,7);x.fill()}});
+ x.fillStyle='#92400e';x.beginPath();x.moveTo(bx-46,H-80);x.lineTo(bx+46,H-80);x.lineTo(bx+34,H-48);x.lineTo(bx-34,H-48);x.closePath();x.fill();x.fillStyle='#b45309';x.fillRect(bx-46,H-84,92,8);
+ x.fillStyle='#ef4444';x.font='20px system-ui';x.textAlign='left';for(let i=0;i<lives;i++)x.fillText('♥',10+i*24,H-14)}
+function mv(e){tx=Math.max(46,Math.min(W-46,Nova.pos(c,e).x))}
+c.addEventListener('pointerdown',mv);c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='touch')mv(e)});
+Nova.restart=start;start();
+
+</script></body></html>

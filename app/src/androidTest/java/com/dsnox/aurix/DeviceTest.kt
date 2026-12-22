@@ -274,7 +274,7 @@ class DeviceTest {
     @Test(timeout = 60_000) fun opensTrash() { opens(TrashActivity::class.java) }
     @Test(timeout = 60_000) fun opensClean() { opens(CleanActivity::class.java) }
     @Test(timeout = 60_000) fun opensExtract() { opens(ExtractActivity::class.java) }
-    @Test(timeout = 120_000) fun everyGamePageLoads() {
+    @Test(timeout = 300_000) fun everyGamePageLoads() {
         // Each game must start inside the app's own web view and answer the score bridge.
         Games.all.forEach { game ->
             ActivityScenario.launch<GamePlayActivity>(
@@ -283,11 +283,13 @@ class DeviceTest {
                 scenario.onActivity { assertTrue(it.window.decorView.height > 0) }
             }
         }
-        assertEquals(15, Games.all.size)
+        assertEquals(30, Games.all.size)
         assertEquals(Games.all.size, Games.all.map { it.id }.toSet().size)
         Games.all.forEach { game ->
             val file = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("games/${game.id}.html")
             assertTrue(file.bufferedReader().use { it.readText() }.contains("data-game=\"${game.id}\""))
+            val picture = InstrumentationRegistry.getInstrumentation().targetContext.assets.open("games/thumbs/${game.id}.jpg")
+            assertTrue("no picture for ${game.id}", picture.use { it.available() > 5_000 })
         }
     }
 

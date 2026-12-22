@@ -1,0 +1,30 @@
+<!doctype html><html data-game="blocks"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Block Puzzle</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById("c"),x=c.getContext("2d"),W=360,H=540;Nova.size(c,W,H);
+
+const N=8,CS=40,GX=20,GY=56,COL=['#ef4444','#f59e0b','#22c55e','#3b82f6','#a855f7','#ec4899','#14b8a6'];
+const SH=[[[1]],[[1,1]],[[1],[1]],[[1,1,1]],[[1],[1],[1]],[[1,1],[1,1]],[[1,1,1],[1,0,0]],[[1,1,1],[0,0,1]],[[1,0],[1,0],[1,1]],[[0,1],[0,1],[1,1]],[[1,1,1,1]],[[1],[1],[1],[1]],[[1,1,0],[0,1,1]],[[0,1,1],[1,1,0]],[[1,1],[1,0]],[[1,1,1],[1,1,1],[1,1,1]]];
+let g,pcs,drag,score;
+function np(){return{s:SH[Nova.rand(SH.length)],c:COL[Nova.rand(COL.length)]}}
+function start(){g=Array.from({length:N},()=>Array(N).fill(0));pcs=[np(),np(),np()];drag=null;score=0;Nova.score(0);draw()}
+function fits(p,gx,gy){for(let r=0;r<p.s.length;r++)for(let k=0;k<p.s[r].length;k++)if(p.s[r][k]){const a=gx+k,b=gy+r;if(a<0||b<0||a>=N||b>=N||g[b][a])return false}return true}
+function can(p){for(let b=0;b<N;b++)for(let a=0;a<N;a++)if(fits(p,a,b))return true;return false}
+function place(p,gx,gy){let n=0;p.s.forEach((row,r)=>row.forEach((v,k)=>{if(v){g[gy+r][gx+k]=p.c;n++}}));
+ const rows=[],cols=[];for(let i=0;i<N;i++){if(g[i].every(v=>v))rows.push(i);if(g.every(rw=>rw[i]))cols.push(i)}
+ rows.forEach(r=>{for(let k=0;k<N;k++)g[r][k]=0});cols.forEach(k=>{for(let r=0;r<N;r++)g[r][k]=0});
+ const L=rows.length+cols.length;score+=n+L*10*L;Nova.score(score)}
+function snap(){const p=pcs[drag.i];return{gx:Math.round((drag.x-GX)/CS-p.s[0].length/2),gy:Math.round((drag.y-70-GY)/CS-p.s.length/2)}}
+function shape(p,px,py,cs,al){x.globalAlpha=al;p.s.forEach((row,r)=>row.forEach((v,k)=>{if(v){x.fillStyle=p.c;x.fillRect(px+k*cs+1,py+r*cs+1,cs-2,cs-2);x.fillStyle='rgba(255,255,255,.25)';x.fillRect(px+k*cs+1,py+r*cs+1,cs-2,5)}}));x.globalAlpha=1}
+function draw(){x.fillStyle='#10161d';x.fillRect(0,0,W,H);
+ for(let r=0;r<N;r++)for(let k=0;k<N;k++){x.fillStyle=g[r][k]||'#1c2633';x.fillRect(GX+k*CS+1,GY+r*CS+1,CS-2,CS-2);if(g[r][k]){x.fillStyle='rgba(255,255,255,.25)';x.fillRect(GX+k*CS+1,GY+r*CS+1,CS-2,5)}}
+ x.fillStyle='#8a97a6';x.font='14px system-ui';x.fillText('Drag a block onto the board',92,404);
+ pcs.forEach((p,i)=>{if(!p||(drag&&drag.i==i))return;const cs=22;shape(p,60+120*i-p.s[0].length*cs/2,470-p.s.length*cs/2,cs,1)});
+ if(drag){const p=pcs[drag.i],s=snap();if(fits(p,s.gx,s.gy))shape(p,GX+s.gx*CS,GY+s.gy*CS,CS,.35);
+  shape(p,drag.x-p.s[0].length*CS/2,drag.y-70-p.s.length*CS/2,CS,.92)}}
+c.addEventListener('pointerdown',e=>{const q=Nova.pos(c,e);if(q.y>410){const i=Math.floor(q.x/120);if(pcs[i]){drag={i,x:q.x,y:q.y};c.setPointerCapture(e.pointerId);draw()}}});
+c.addEventListener('pointermove',e=>{if(!drag)return;const q=Nova.pos(c,e);drag.x=q.x;drag.y=q.y;draw()});
+c.addEventListener('pointerup',e=>{if(!drag)return;const p=pcs[drag.i],s=snap();
+ if(fits(p,s.gx,s.gy)){place(p,s.gx,s.gy);pcs[drag.i]=null;if(pcs.every(v=>!v))pcs=[np(),np(),np()];
+  drag=null;draw();if(pcs.filter(Boolean).every(q=>!can(q)))Nova.over(score);return}
+ drag=null;draw()});
+Nova.restart=start;start();
+
+</script></body></html>

@@ -1,3 +1,5 @@
+// Older WebViews lack roundRect.
+if(window.CanvasRenderingContext2D&&!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(a,b,w,h,r){r=Math.min(r||0,w/2,h/2);this.moveTo(a+r,b);this.arcTo(a+w,b,a+w,b+h,r);this.arcTo(a+w,b+h,a,b+h,r);this.arcTo(a,b+h,a,b,r);this.arcTo(a,b,a+w,b,r);this.closePath()};
 // Small helpers shared by the games. They run only inside the app (offline, no network).
 const Nova = {
   id: document.documentElement.dataset.game || 'game',

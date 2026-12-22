@@ -1,0 +1,27 @@
+<!doctype html><html data-game="shooter"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Space Shooter</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById("c"),x=c.getContext("2d"),W=360,H=540;Nova.size(c,W,H);
+
+let sx,bul,en,ps,score,lives,t,raf;const stars=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()*2}));
+function start(){sx=W/2;bul=[];en=[];ps=[];score=0;lives=3;t=0;Nova.score(0);dead=false;cancelAnimationFrame(raf);loop()}
+let dead=false;function loop(){if(dead)return;step();draw();if(!dead)raf=requestAnimationFrame(loop)}
+function boom(px,py,col){for(let i=0;i<12;i++)ps.push({x:px,y:py,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6,l:24,c:col})}
+function step(){t++;if(t%9==0)bul.push({x:sx,y:H-72});
+ if(t%Math.max(16,46-Math.floor(t/90))==0){const hp=t>1500&&Math.random()<.3?2:1;en.push({x:24+Math.random()*(W-48),y:-20,vy:1.4+Math.min(3,t/1400)+Math.random()*.8,hp,r:hp>1?20:15})}
+ bul.forEach(b=>b.y-=9);bul=bul.filter(b=>b.y>-10);
+ en.forEach(e=>e.y+=e.vy);
+ for(const e of en)for(const b of bul){if(!b.d&&Math.hypot(e.x-b.x,e.y-b.y)<e.r+4){b.d=1;e.hp--;if(e.hp<=0){e.dead=1;score+=e.r>15?25:10;Nova.score(score);boom(e.x,e.y,e.r>15?'#fb923c':'#f87171')}}}
+ bul=bul.filter(b=>!b.d);
+ en.forEach(e=>{if(!e.dead&&Math.hypot(e.x-sx,e.y-(H-60))<e.r+14){e.dead=1;lives--;boom(sx,H-60,'#60a5fa')}else if(!e.dead&&e.y>H+20){e.dead=1;lives--}});
+ en=en.filter(e=>!e.dead);ps.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.l--});ps=ps.filter(p=>p.l>0);
+ stars.forEach(s=>{s.y+=s.s;if(s.y>H){s.y=0;s.x=Math.random()*W}});
+ if(lives<=0){dead=true;cancelAnimationFrame(raf);draw();Nova.over(score)}}
+function draw(){x.fillStyle='#070b17';x.fillRect(0,0,W,H);stars.forEach(s=>{x.fillStyle='rgba(255,255,255,'+(s.s/3)+')';x.fillRect(s.x,s.y,s.s,s.s)});
+ bul.forEach(b=>{x.fillStyle='#fde047';x.fillRect(b.x-2,b.y-9,4,12)});
+ en.forEach(e=>{x.fillStyle=e.r>15?'#fb923c':'#f87171';x.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3+t*.02;x.lineTo(e.x+Math.cos(a)*e.r,e.y+Math.sin(a)*e.r)}x.fill();x.fillStyle='#0b1020';x.beginPath();x.arc(e.x,e.y,e.r*.4,0,7);x.fill()});
+ ps.forEach(p=>{x.globalAlpha=p.l/24;x.fillStyle=p.c;x.fillRect(p.x-2,p.y-2,4,4)});x.globalAlpha=1;
+ x.fillStyle='#60a5fa';x.beginPath();x.moveTo(sx,H-84);x.lineTo(sx+20,H-46);x.lineTo(sx,H-54);x.lineTo(sx-20,H-46);x.fill();x.fillStyle='#fbbf24';x.beginPath();x.moveTo(sx-6,H-50);x.lineTo(sx,H-38-Math.random()*8);x.lineTo(sx+6,H-50);x.fill();
+ x.fillStyle='#f87171';for(let i=0;i<lives;i++)x.fillRect(12+i*20,H-22,14,10)}
+function mv(e){sx=Math.max(20,Math.min(W-20,Nova.pos(c,e).x))}
+c.addEventListener('pointerdown',mv);c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType=='touch')mv(e)});
+Nova.restart=start;start();
+
+</script></body></html>

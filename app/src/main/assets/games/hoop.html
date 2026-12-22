@@ -1,0 +1,23 @@
+<!doctype html><html data-game="hoop"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Hoop Shot</title><link rel="stylesheet" href="common.css"></head><body><canvas id="c"></canvas><script src="common.js"></script><script>const c=document.getElementById("c"),x=c.getContext("2d"),W=360,H=540;Nova.size(c,W,H);
+
+let ball,hx,hdir,score,left,tm,raf,sw,dead=false,flash=0;const HY=170,RW=76;
+function start(){score=0;left=45;hx=W/2;hdir=1.4;dead=false;reset();Nova.score(0);Nova.mid(left+'s');clearInterval(tm);tm=setInterval(()=>{if(dead)return;left--;Nova.mid(left+'s');if(left<=0){dead=true;clearInterval(tm);draw();Nova.over(score)}},1000);cancelAnimationFrame(raf);loop()}
+function reset(){ball={x:W/2,y:470,vx:0,vy:0,fly:false,sc:false}}
+function loop(){if(dead)return;step();draw();if(!dead)raf=requestAnimationFrame(loop)}
+function step(){hx+=hdir;if(hx<70||hx>W-70)hdir=-hdir;if(flash>0)flash--;
+ if(ball.fly){const py=ball.y;ball.x+=ball.vx;ball.y+=ball.vy;ball.vy+=.5;
+  if(ball.vy>0&&py<HY&&ball.y>=HY&&!ball.sc&&Math.abs(ball.x-hx)<RW/2-6){ball.sc=true;score+=10;Nova.score(score);flash=20;hdir+=hdir>0?.12:-.12}
+  if(ball.vy>0&&py<HY&&ball.y>=HY&&!ball.sc&&Math.abs(Math.abs(ball.x-hx)-RW/2)<7){ball.vy*=-.35;ball.vx*=-.6}
+  if(ball.y>H+40||ball.x<-40||ball.x>W+40)reset()}}
+function draw(){const bg=x.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#1e1b4b');bg.addColorStop(1,'#4c1d95');x.fillStyle=bg;x.fillRect(0,0,W,H);
+ x.fillStyle='#fff';x.fillRect(hx-46,HY-84,92,66);x.strokeStyle='#ef4444';x.lineWidth=3;x.strokeRect(hx-18,HY-52,36,26);
+ x.strokeStyle='rgba(255,255,255,.7)';x.lineWidth=1.5;for(let i=0;i<=4;i++){x.beginPath();x.moveTo(hx-RW/2+i*RW/4,HY);x.lineTo(hx-RW/2+8+i*(RW-16)/4,HY+42);x.stroke()}
+ x.strokeStyle=flash?'#fde047':'#f97316';x.lineWidth=6;x.lineCap='round';x.beginPath();x.moveTo(hx-RW/2,HY);x.lineTo(hx+RW/2,HY);x.stroke();
+ const k=1-.4*(1-Math.min(1,Math.max(0,ball.y/470)));const r=18*k;x.fillStyle='#fb923c';x.beginPath();x.arc(ball.x,ball.y,r,0,7);x.fill();x.strokeStyle='#7c2d12';x.lineWidth=1.5;x.stroke();x.beginPath();x.moveTo(ball.x-r,ball.y);x.lineTo(ball.x+r,ball.y);x.moveTo(ball.x,ball.y-r);x.lineTo(ball.x,ball.y+r);x.stroke();
+ if(flash){x.fillStyle='#fde047';x.font='bold 26px system-ui';x.textAlign='center';x.fillText('+10',hx,HY-100);x.textAlign='left'}
+ x.fillStyle='rgba(255,255,255,.55)';x.font='14px system-ui';x.textAlign='center';x.fillText('Flick up to shoot',W/2,H-14);x.textAlign='left'}
+c.addEventListener('pointerdown',e=>{sw={p:Nova.pos(c,e),t:Date.now()}});
+c.addEventListener('pointerup',e=>{if(!sw||ball.fly||dead)return;const q=Nova.pos(c,e),dx=q.x-sw.p.x,dy=q.y-sw.p.y;sw=null;if(dy>-40)return;ball.fly=true;ball.vy=-(20.5+Math.min(Math.abs(dy),260)/260*4.5);ball.vx=Math.max(-5,Math.min(5,dx*.045))});
+Nova.restart=start;start();
+
+</script></body></html>
