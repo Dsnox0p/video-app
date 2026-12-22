@@ -341,7 +341,7 @@ class PlayerBackground(context: Context, theme: Int = 0) : View(context) {
             val fall = ((t * (0.04f + 0.07f * s[3]) * (1f + 0.5f * pulse) / z + s[1]) % 1.2f) - 0.1f
             val x = s[0] * w + sin(t * (0.5f + s[3]) + s[5] * 9f) * 34f / z
             val y = fall * h
-            val size = (5f + 15f * s[4]) / z * 0.55f * (1f + 0.5f * pulse)
+            val size = (3f + 8f * s[4]) / z * 0.5f * (1f + 0.4f * pulse)
             val turn = t * (0.8f + s[3] * 1.4f) + s[5] * 6f
             val squash = 0.35f + 0.65f * abs(cos(turn))
             c.save()
@@ -371,15 +371,25 @@ class PlayerBackground(context: Context, theme: Int = 0) : View(context) {
             var nx: Float
             var ny: Float
             when (part) {
-                0 -> { val a = p * 2f * PI.toFloat(); val r = sqrt(s[1]); nx = -0.45f + cos(a) * 0.42f * r; ny = 0.72f + sin(a) * 0.3f * r }
-                1 -> { nx = -0.06f + (s[1] - 0.5f) * 0.1f; ny = 0.7f - p * 1.6f }
-                else -> { val k = p; nx = -0.02f + k * 0.62f + (s[1] - 0.5f) * 0.08f; ny = -0.88f + sin(k * 3.1f) * 0.3f + k * 0.9f }
+                // The round head, tilted a little.
+                0 -> {
+                    val a = p * 2f * PI.toFloat()
+                    val r = sqrt(s[1])
+                    val hx = cos(a) * 0.3f * r
+                    val hy = sin(a) * 0.2f * r
+                    nx = -0.3f + hx * 0.94f - hy * 0.34f
+                    ny = 0.6f + hx * 0.34f + hy * 0.94f
+                }
+                // The straight stem rising from the right edge of the head.
+                1 -> { nx = -0.03f + (s[1] - 0.5f) * 0.05f; ny = 0.55f - p * 1.5f }
+                // The flag curling out at the top of the stem.
+                else -> { nx = 0f + p * 0.5f + (s[1] - 0.5f) * 0.05f; ny = -0.95f + p * 0.5f + sin(p * 3.1f) * 0.18f }
             }
-            val drift = (0.04f + 0.1f * s[3]) * (1f + 3f * pulse)
+            val drift = (0.006f + 0.02f * s[3]) * (1f + 4f * pulse)
             val x = cx + (nx + sin(t * (0.6f + s[3]) + s[5] * 9f) * drift) * u
             val y = cy + (ny + cos(t * (0.5f + s[3]) + s[5] * 7f) * drift) * u
-            paint.color = hue(0.78f + s[5] * 0.2f, 0.6f, 1f, 200)
-            c.drawCircle(x, y, (1.4f + 2.4f * s[4]) * (1f + 0.9f * pulse), paint)
+            paint.color = hue(0.78f + s[5] * 0.2f, 0.55f, 1f, 235)
+            c.drawCircle(x, y, (1.6f + 1.8f * s[4]) * (1f + 0.7f * pulse), paint)
         }
     }
 
@@ -390,7 +400,7 @@ class PlayerBackground(context: Context, theme: Int = 0) : View(context) {
             val a = t * (0.12f + k * 0.03f) + k * 1.9f
             val x = w * (0.5f + 0.38f * sin(a))
             val y = h * (0.4f + 0.22f * cos(a * 1.3f + k)) + h * 0.12f * (k % 3)
-            glow(c, x, y, min(w, h) * (0.55f + 0.18f * pulse + 0.05f * k), hue(0.05f + k * 0.14f, 0.7f, 1f), 0.4f + 0.25f * pulse)
+            glow(c, x, y, min(w, h) * (0.8f + 0.2f * pulse + 0.05f * k), hue(0.05f + k * 0.14f, 0.8f, 1f), 0.75f + 0.25f * pulse)
         }
         for (i in 0 until count) {
             val s = seeds[i]
