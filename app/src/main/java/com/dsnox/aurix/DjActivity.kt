@@ -67,8 +67,8 @@ private fun Context.neo(radius: Int): GradientDrawable = GradientDrawable(Gradie
 }
 
 /** A round knob you turn with your finger; the pink ring fills as it turns. */
-class Knob(context: Context, value: Float, private val changed: (Float) -> Unit) : View(context) {
-    var value = value.coerceIn(0f, 1f)
+class Knob(context: Context, initial: Float, private val changed: (Float) -> Unit) : View(context) {
+    var value = initial.coerceIn(0f, 1f)
         set(v) { field = v.coerceIn(0f, 1f); invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val start = 135f
@@ -125,8 +125,8 @@ class Knob(context: Context, value: Float, private val changed: (Float) -> Unit)
 }
 
 /** An ON / OFF pill with a sliding thumb. */
-class NeoSwitch(context: Context, on: Boolean, private val changed: (Boolean) -> Unit) : View(context) {
-    var on = on
+class NeoSwitch(context: Context, initial: Boolean, private val changed: (Boolean) -> Unit) : View(context) {
+    var on = initial
         set(v) { field = v; invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
