@@ -172,7 +172,7 @@ class DownloadsDeviceTest {
         }
         val hashes = pieces.toByteArray()
         val out = ByteArrayOutputStream()
-        out.write("d4:infod6:lengthi${data.size}e4:name${name.length}:$name12:piece lengthi${pieceLength}e6:pieces${hashes.size}:".toByteArray())
+        out.write("d4:infod6:lengthi${data.size}e4:name${name.length}:${name}12:piece lengthi${pieceLength}e6:pieces${hashes.size}:".toByteArray())
         out.write(hashes)
         out.write("ee".toByteArray())
         return out.toByteArray()
