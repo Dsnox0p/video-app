@@ -61,7 +61,6 @@ class DownloadsActivity : ComponentActivity() {
             clipToPadding = false
             setPadding(dp(10), dp(4), dp(10), dp(8))
         }
-        adapter.setHasStableIds(true)
         empty = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -165,6 +164,8 @@ class DownloadsActivity : ComponentActivity() {
 
     private inner class RowAdapter : RecyclerView.Adapter<Holder>() {
         var rows: List<Dl> = emptyList()
+
+        init { setHasStableIds(true) }
 
         override fun getItemCount() = rows.size
         override fun getItemId(position: Int) = rows[position].id.hashCode().toLong()
