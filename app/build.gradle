@@ -77,6 +77,11 @@ dependencies {
     implementation 'io.coil-kt:coil-video:2.7.0'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
+    // Torrent engine. The phone libraries are separate files; the 64-bit PC one is only for the emulator tests.
+    implementation 'org.libtorrent4j:libtorrent4j:2.1.0-39'
+    implementation 'org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39'
+    implementation 'org.libtorrent4j:libtorrent4j-android-arm:2.1.0-39'
+    debugImplementation 'org.libtorrent4j:libtorrent4j-android-x86_64:2.1.0-39'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     androidTestImplementation 'androidx.test:runner:1.6.2'

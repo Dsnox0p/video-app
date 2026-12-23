@@ -126,7 +126,7 @@ class MeActivity : ComponentActivity() {
             fitsSystemWindows = true
             addView(ScrollView(context).apply { addView(content) }, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(ad)
-            addView(bottomBar(3))
+            addView(bottomBar(4))
         })
         Ads.banner(this, ad)
     }

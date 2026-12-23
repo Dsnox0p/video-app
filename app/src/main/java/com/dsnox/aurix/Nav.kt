@@ -109,12 +109,13 @@ private fun Activity.tabIcon(icon: Int, color: Int) = ImageView(this).apply {
     imageTintList = ColorStateList.valueOf(color)
 }
 
-/** Bottom bar shared by the four main screens. Changing tab plays the particle animation first. */
+/** Bottom bar shared by the five main screens. Changing tab plays the particle animation first. */
 fun Activity.bottomBar(current: Int): FrameLayout {
     val tabs = listOf(
         Triple("VIDEO", R.drawable.ic_nav_video, MainActivity::class.java),
         Triple("MUSIC", R.drawable.ic_nav_music, MusicActivity::class.java),
         Triple("GAME", R.drawable.ic_nav_game, GameActivity::class.java),
+        Triple("DOWNLOAD", R.drawable.ic_nav_download, DownloadsActivity::class.java),
         Triple("ME", R.drawable.ic_nav_me, MeActivity::class.java),
     )
     val bar = FrameLayout(this)

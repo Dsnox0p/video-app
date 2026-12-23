@@ -16,6 +16,7 @@ class AurixApp : Application(), ImageLoaderFactory {
         super.onCreate()
         I18n.init(this)
         Themes.load(this)
+        Downloads.init(this)
         Ads.loadSetting(this)
         watchAppOpen()
     }
@@ -42,7 +43,7 @@ class AurixApp : Application(), ImageLoaderFactory {
             }
             if (visible++ > 0 || rotating) return
             val main = activity is MainActivity || activity is MusicActivity ||
-                activity is GameActivity || activity is MeActivity
+                activity is GameActivity || activity is DownloadsActivity || activity is MeActivity
             if (!main) return
             val cold = leftAt == 0L
             val away = if (cold) 0 else SystemClock.elapsedRealtime() - leftAt
