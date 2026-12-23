@@ -103,7 +103,7 @@ object Downloads {
     private val pool = Executors.newFixedThreadPool(3)
     private val torrentPool = Executors.newSingleThreadExecutor()
     private val jobs = ConcurrentHashMap<String, HttpJob>()
-    private val last = HashMap<String, Pair<Long, Long>>()
+    private val last = ConcurrentHashMap<String, Pair<Long, Long>>()
     private var torrents: TorrentEngine? = null
     private val listeners = CopyOnWriteArrayList<Runnable>()
     private val main = Handler(Looper.getMainLooper())
