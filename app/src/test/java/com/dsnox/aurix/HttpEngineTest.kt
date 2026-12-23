@@ -1,7 +1,5 @@
 package com.dsnox.aurix
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -11,61 +9,82 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
-import java.net.InetSocketAddress
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.nio.file.Files
 
-/** Runs the web-link engine against a small server on this computer. */
+/** Runs the web-link engine against a tiny web server on this computer (plain sockets). */
 class HttpEngineTest {
-    private lateinit var server: HttpServer
+    private lateinit var server: ServerSocket
     private lateinit var dir: File
     private val data = ByteArray(300_000) { (it * 31 % 251).toByte() }
     private var port = 0
     @Volatile private var lastRange: String? = null
     @Volatile private var lastCookie: String? = null
 
-    private fun serve(ex: HttpExchange, honourRange: Boolean) {
-        lastRange = ex.requestHeaders.getFirst("Range")
-        lastCookie = ex.requestHeaders.getFirst("Cookie")
+    private fun reply(out: OutputStream, status: String, headers: List<String>, body: ByteArray) {
+        val head = StringBuilder("HTTP/1.1 $status\r\n")
+        headers.forEach { head.append(it).append("\r\n") }
+        head.append("Content-Length: ").append(body.size).append("\r\nConnection: close\r\n\r\n")
+        out.write(head.toString().toByteArray())
+        out.write(body)
+        out.flush()
+    }
+
+    private fun serveFile(out: OutputStream, honourRange: Boolean) {
         val start = if (honourRange) lastRange?.removePrefix("bytes=")?.substringBefore('-')?.toIntOrNull() ?: 0 else 0
-        ex.responseHeaders.add("Content-Type", "application/octet-stream")
+        val type = "Content-Type: application/octet-stream"
         if (start > 0) {
-            ex.responseHeaders.add("Content-Range", "bytes $start-${data.size - 1}/${data.size}")
-            ex.sendResponseHeaders(206, (data.size - start).toLong())
+            reply(out, "206 Partial Content", listOf(type, "Content-Range: bytes $start-${data.size - 1}/${data.size}"),
+                data.copyOfRange(start, data.size))
         } else {
-            ex.sendResponseHeaders(200, data.size.toLong())
+            reply(out, "200 OK", listOf(type), data)
         }
-        ex.responseBody.use { it.write(data, start, data.size - start) }
+    }
+
+    private fun handle(socket: Socket) {
+        socket.use {
+            val input = it.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+            val request = input.readLine() ?: return
+            val path = request.split(' ').getOrElse(1) { "/" }
+            val headers = HashMap<String, String>()
+            while (true) {
+                val line = input.readLine() ?: break
+                if (line.isEmpty()) break
+                headers[line.substringBefore(':').lowercase()] = line.substringAfter(':').trim()
+            }
+            lastRange = headers["range"]
+            lastCookie = headers["cookie"]
+            val out = it.getOutputStream()
+            when (path) {
+                "/file.bin" -> serveFile(out, true)
+                "/norange.bin" -> serveFile(out, false)
+                "/redirect" -> reply(out, "302 Found", listOf("Location: /file.bin"), ByteArray(0))
+                "/missing.bin" -> reply(out, "404 Not Found", emptyList(), ByteArray(0))
+                "/page.bin" -> reply(out, "200 OK", listOf("Content-Type: text/html; charset=utf-8"), "<html>hello</html>".toByteArray())
+                "/named" -> reply(out, "200 OK", listOf("Content-Type: application/octet-stream",
+                    "Content-Disposition: attachment; filename=\"My Movie.mp4\""), ByteArray(10))
+                else -> reply(out, "404 Not Found", emptyList(), ByteArray(0))
+            }
+        }
     }
 
     @Before fun start() {
         dir = Files.createTempDirectory("dl-test").toFile()
-        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        port = server.address.port
-        server.createContext("/file.bin") { serve(it, true) }
-        server.createContext("/norange.bin") { serve(it, false) }
-        server.createContext("/redirect") {
-            it.responseHeaders.add("Location", "/file.bin")
-            it.sendResponseHeaders(302, -1)
-            it.close()
-        }
-        server.createContext("/missing.bin") { it.sendResponseHeaders(404, -1); it.close() }
-        server.createContext("/page.bin") {
-            val body = "<html>hello</html>".toByteArray()
-            it.responseHeaders.add("Content-Type", "text/html; charset=utf-8")
-            it.sendResponseHeaders(200, body.size.toLong())
-            it.responseBody.use { out -> out.write(body) }
-        }
-        server.createContext("/named") {
-            it.responseHeaders.add("Content-Type", "application/octet-stream")
-            it.responseHeaders.add("Content-Disposition", "attachment; filename=\"My Movie.mp4\"")
-            it.sendResponseHeaders(200, 10)
-            it.responseBody.use { out -> out.write(ByteArray(10)) }
-        }
-        server.start()
+        server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
+        port = server.localPort
+        Thread {
+            while (!server.isClosed) {
+                val socket = try { server.accept() } catch (e: Exception) { break }
+                Thread { runCatching { handle(socket) } }.apply { isDaemon = true }.start()
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     @After fun stop() {
-        server.stop(0)
+        server.close()
         dir.deleteRecursively()
     }
 
