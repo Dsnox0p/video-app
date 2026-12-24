@@ -153,7 +153,7 @@ class BrowserActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if (!address.hasFocus()) address.setText(url)
+                if (!address.hasFocus() && !url.startsWith("about:") && !url.startsWith("data:")) address.setText(url)
             }
 
             override fun onReceivedHttpAuthRequest(view: WebView, handler: HttpAuthHandler, host: String, realm: String) {

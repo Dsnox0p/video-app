@@ -89,7 +89,13 @@ class DownloadsActivity : ComponentActivity() {
                 addView(label(I18n.tr("Downloads"), 22f).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD },
                     LinearLayout.LayoutParams(0, -2, 1f))
                 addView(iconButton(R.drawable.ic_web, "Browser") { openBrowser("") })
-                addView(iconButton(R.drawable.ic_plus, "Add download") { addDialog() })
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_plus)
+                    scaleType = ImageView.ScaleType.CENTER
+                    background = rounded(ACCENT, 20)
+                    contentDescription = I18n.tr("Add download")
+                    setOnClickListener { addDialog() }
+                }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { setMargins(dp(4), 0, dp(8), 0) })
             })
             addView(HorizontalScrollView(context).apply {
                 isHorizontalScrollBarEnabled = false
@@ -133,7 +139,8 @@ class DownloadsActivity : ComponentActivity() {
         tabs.removeAllViews()
         DlTab.values().forEach { t ->
             val count = Downloads.count(t).takeIf { it > 0 && t != DlTab.HISTORY }
-            tabs.addView(tabLabel(I18n.tr(t.title) + (if (count != null) " $count" else ""), t == tab, 15f).apply {
+            tabs.addView(tabLabel(I18n.tr(t.title) + (if (count != null) " $count" else ""), t == tab, 13f).apply {
+                setPadding(dp(9), dp(10), dp(9), dp(10))
                 setOnClickListener { tab = t; shown = emptyList(); render() }
             })
         }
@@ -217,16 +224,17 @@ class DownloadsActivity : ComponentActivity() {
         val uri = Downloads.thumbnailUri(this, d)
         if (uri != null && (group == "video" || group == "image")) {
             h.thumb.imageTintList = null
+            h.thumb.setPadding(0, 0, 0, 0)
             h.thumb.scaleType = ImageView.ScaleType.CENTER_CROP
             h.thumb.load(uri) { if (group == "video") videoFrameMillis(1000) }
         } else {
             h.thumb.dispose()
-            h.thumb.scaleType = ImageView.ScaleType.CENTER
+            h.thumb.scaleType = ImageView.ScaleType.FIT_CENTER
+            h.thumb.setPadding(dp(14), dp(14), dp(14), dp(14))
             h.thumb.setImageResource(when (group) {
                 "video" -> R.drawable.ic_nav_video
                 "audio" -> R.drawable.ic_nav_music
                 "image" -> R.drawable.ic_nav_me
-                "doc" -> R.drawable.ic_folder
                 else -> if (d.torrent) R.drawable.ic_web else R.drawable.ic_nav_download
             })
             h.thumb.imageTintList = android.content.res.ColorStateList.valueOf(ACCENT)
