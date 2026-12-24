@@ -1,8 +1,0 @@
-<!doctype html><html data-game="memory"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Memory Match</title><link rel="stylesheet" href="common.css"><style>#grid{position:absolute;left:50%;top:50%;transform:translate(-50%,-48%);width:min(92vw,60vh);aspect-ratio:1;display:grid;grid-template:repeat(4,1fr)/repeat(4,1fr);gap:10px}.k{border-radius:12px;background:#27d37a;display:flex;align-items:center;justify-content:center;font-size:clamp(26px,10vw,48px);color:transparent;transition:transform .2s}.k.on{background:#1f2933;color:#fff}.k.done{background:#16301f;color:#fff;opacity:.7}</style></head><body><div id="grid"></div><script src="common.js"></script><script>const grid=document.getElementById('grid');let cards,open,moves,found,lock;
-function start(){const e=['🐶','🐱','🦊','🐼','🐸','🦁','🐵','🐙'];cards=e.concat(e).map(v=>({v,s:0})).sort(()=>Math.random()-.5);open=[];moves=0;found=0;lock=false;Nova.score(0);Nova.mid('Moves 0');draw()}
-function draw(){grid.innerHTML='';cards.forEach((k,i)=>{const d=document.createElement('div');d.className='k'+(k.s?' on':'')+(k.s==2?' done':'');d.textContent=k.v;d.onclick=()=>tap(i);grid.appendChild(d)})}
-function tap(i){if(lock||cards[i].s)return;cards[i].s=1;open.push(i);draw();if(open.length==2){moves++;Nova.mid('Moves '+moves);const[a,b]=open;open=[];
- if(cards[a].v==cards[b].v){cards[a].s=cards[b].s=2;found++;draw();if(found==8){const sc=Math.max(10,300-moves*10);Nova.score(sc);setTimeout(()=>Nova.over(sc),400)}}
- else{lock=true;setTimeout(()=>{cards[a].s=cards[b].s=0;lock=false;draw()},700)}}}
-Nova.restart=start;start();
-</script></body></html>

@@ -41,12 +41,6 @@ class SettingsActivity : ComponentActivity() {
         content.addView(row(R.drawable.ic_settings, "General", "Language, History, permissions") { page("general") })
         content.addView(row(R.drawable.ic_nav_video, "Video", "Playback, gestures, orientation") { page("video") })
         content.addView(row(R.drawable.ic_nav_music, "Audio", "Duration filter, folders") { page("audio") })
-        val games = Switch(this).apply {
-            isChecked = prefs.on("games", true)
-            setOnCheckedChangeListener { _, on -> prefs.set("games", on) }
-        }
-        content.addView(row(R.drawable.ic_nav_game, "Game Center",
-            "When off, the Game screen stays empty", games) { games.toggle() })
         content.addView(row(R.drawable.ic_info, "About Us", "Version, privacy") { page("about") })
     }
 
@@ -176,7 +170,7 @@ class SettingsActivity : ComponentActivity() {
             }
         })
         content.addView(label("Nova Player is a free video and music player with gestures, subtitles, background " +
-            "play, playlists, a private folder, themes and a 2048 game. It is supported by ads. Invite friends to " +
+            "play, playlists, a private folder, and themes. It is supported by ads. Invite friends to " +
             "earn ad-free VIP days.", 15f).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
         fun card(icon: Int, text: String, click: () -> Unit) = content.addView(
             row(icon, text, null, null, click).apply { background = rounded(CARD, 10) },

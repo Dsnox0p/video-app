@@ -24,7 +24,6 @@ Tested by machine:
 - JVM: file-name cleaning, magnet hash (hex and base32), links, sizes, ETA, tab rules, saved records; the web-link
   engine against a local server (full file, resume with Range, server ignoring Range, redirect, 404, web page refused,
   name from header, cookie sent, stop, non-http links refused).
-- Emulator (Android 14): the bar holds VIDEO, MUSIC, GAME, DOWNLOAD and ME, and Games still opens; a web link
   downloads and is saved to Download/Nova Player; a torrent file is read, its pieces are hash-checked and the file is
   saved; a magnet starts, pauses, resumes and cancels; a broken torrent file is refused; the browser has file access off;
   every tab of the list draws.

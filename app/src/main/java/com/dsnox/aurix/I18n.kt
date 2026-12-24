@@ -64,7 +64,6 @@ object I18n {
     val TABLE = """
 VIDEO|वीडियो|వీడియో|VÍDEO|فيديو|ভিডিও|வீடியோ|ویڈیو|VIDÉO|VÍDEO|VIDEO|ВИДЕО|VİDEO|動画|视频
 MUSIC|संगीत|సంగీతం|MÚSICA|موسيقى|সংগীত|இசை|موسیقی|MUSIQUE|MÚSICA|MUSIK|МУЗЫКА|MÜZİK|音楽|音乐
-GAME|गेम|గేమ్|JUEGOS|ألعاب|গেম|கேம்|گیم|JEUX|JOGOS|GAME|ИГРЫ|OYUN|ゲーム|游戏
 ME|मेरा|నేను|YO|أنا|আমি|நான்|میں|MOI|EU|SAYA|Я|BEN|自分|我的
 Video|वीडियो|వీడియో|Vídeo|فيديو|ভিডিও|வீடியோ|ویڈیو|Vidéo|Vídeo|Video|Видео|Video|動画|视频
 Folder|फ़ोल्डर|ఫోల్డర్|Carpeta|مجلد|ফোল্ডার|கோப்புறை|فولڈر|Dossier|Pasta|Folder|Папка|Klasör|フォルダ|文件夹
@@ -121,10 +120,8 @@ Privacy Folder|प्राइवेसी फ़ोल्डर|ప్రైవ
 Wrong PIN|गलत पिन|తప్పు పిన్|PIN incorrecto|رقم PIN خاطئ|ভুল পিন|தவறான பின்|غلط پن|PIN incorrect|PIN incorreto|PIN salah|Неверный PIN|Yanlış PIN|PINが違います|PIN 错误
 Enter the PIN|पिन डालें|పిన్ నమోదు చేయండి|Introduce el PIN|أدخل رمز PIN|পিন দিন|பின்னை உள்ளிடவும்|پن درج کریں|Saisissez le PIN|Digite o PIN|Masukkan PIN|Введите PIN|PIN girin|PINを入力|输入 PIN
 Change PIN|पिन बदलें|పిన్ మార్చు|Cambiar PIN|تغيير PIN|পিন বদলান|பின் மாற்று|پن تبدیل کریں|Changer le PIN|Alterar PIN|Ganti PIN|Сменить PIN|PIN değiştir|PINを変更|更改 PIN
-Games|गेम्स|గేమ్స్|Juegos|الألعاب|গেমস|கேம்கள்|گیمز|Jeux|Jogos|Game|Игры|Oyunlar|ゲーム|游戏
 Recently Played|हाल में खेले|ఇటీవల ఆడినవి|Jugados recientemente|لُعبت مؤخرًا|সম্প্রতি খেলা|சமீபத்தில் விளையாடியவை|حال ہی میں کھیلے|Joués récemment|Jogados recentemente|Baru dimainkan|Недавно играли|Son oynananlar|最近プレイ|最近玩过
 Recommend|सुझाव|సిఫార్సు|Recomendados|موصى به|প্রস্তাবিত|பரிந்துரை|تجویز کردہ|Recommandés|Recomendados|Rekomendasi|Рекомендуем|Önerilen|おすすめ|推荐
-New Games|नए गेम|కొత్త గేమ్స్|Juegos nuevos|ألعاب جديدة|নতুন গেম|புதிய கேம்கள்|نئے گیمز|Nouveaux jeux|Novos jogos|Game baru|Новые игры|Yeni oyunlar|新着ゲーム|新游戏
 Arcade|आर्केड|ఆర్కేడ్|Arcade|أركيد|আর্কেড|ஆர்கேட்|آرکیڈ|Arcade|Arcade|Arkade|Аркады|Arcade|アーケード|街机
 Casual|कैज़ुअल|క్యాజువల్|Casual|عادية|ক্যাজুয়াল|கேஷுவல்|کیژول|Décontracté|Casual|Kasual|Казуальные|Hafif|カジュアル|休闲
 Classic|क्लासिक|క్లాసిక్|Clásicos|كلاسيكية|ক্লাসিক|கிளாசிக்|کلاسک|Classiques|Clássicos|Klasik|Классика|Klasik|クラシック|经典
@@ -136,7 +133,6 @@ Watch an ad|ऐड देखें|ప్రకటన చూడండి|Ver un 
 Not enough coins|सिक्के कम हैं|నాణేలు సరిపోవు|Monedas insuficientes|عملات غير كافية|কয়েন কম|நாணயங்கள் போதாது|سکے کم ہیں|Pas assez de pièces|Moedas insuficientes|Koin tidak cukup|Недостаточно монет|Yetersiz para|コインが足りません|金币不足
 General|सामान्य|సాధారణ|General|عام|সাধারণ|பொது|عمومی|Général|Geral|Umum|Общие|Genel|一般|通用
 Audio|ऑडियो|ఆడియో|Audio|الصوت|অডিও|ஆடியோ|آڈیو|Audio|Áudio|Audio|Аудио|Ses|オーディオ|音频
-Game Center|गेम सेंटर|గేమ్ సెంటర్|Centro de juegos|مركز الألعاب|গেম সেন্টার|கேம் மையம்|گیم سینٹر|Centre de jeux|Central de jogos|Pusat game|Игровой центр|Oyun merkezi|ゲームセンター|游戏中心
 Language|भाषा|భాష|Idioma|اللغة|ভাষা|மொழி|زبان|Langue|Idioma|Bahasa|Язык|Dil|言語|语言
 Language, History, permissions|भाषा, इतिहास, अनुमतियां|భాష, చరిత్ర, అనుమతులు|Idioma, historial, permisos|اللغة والسجل والأذونات|ভাষা, ইতিহাস, অনুমতি|மொழி, வரலாறு, அனுமதிகள்|زبان، تاریخ، اجازتیں|Langue, historique, autorisations|Idioma, histórico, permissões|Bahasa, riwayat, izin|Язык, история, разрешения|Dil, geçmiş, izinler|言語、履歴、権限|语言、历史、权限
 Playback, gestures, orientation|प्लेबैक, जेस्चर, ओरिएंटेशन|ప్లేబ్యాక్, సంజ్ఞలు, ఓరియంటేషన్|Reproducción, gestos, orientación|التشغيل والإيماءات والاتجاه|প্লেব্যাক, জেসচার, ওরিয়েন্টেশন|பிளேபேக், சைகைகள், திசை|پلے بیک، اشارے، سمت|Lecture, gestes, orientation|Reprodução, gestos, orientação|Pemutaran, gestur, orientasi|Воспроизведение, жесты, ориентация|Oynatma, hareketler, yön|再生、ジェスチャー、向き|播放、手势、方向
@@ -185,7 +181,6 @@ Playlist name|प्लेलिस्ट का नाम|ప్లేలిస
 Music|संगीत|సంగీతం|Música|الموسيقى|সংগীত|இசை|موسیقی|Musique|Música|Musik|Музыка|Müzik|音楽|音乐
 Get up to 1 year free VIP (no ads)|1 साल तक मुफ़्त VIP पाएं (बिना विज्ञापन)|1 సంవత్సరం వరకు ఉచిత VIP (ప్రకటనలు లేకుండా)|Hasta 1 año de VIP gratis (sin anuncios)|احصل على VIP مجانًا حتى سنة (بدون إعلانات)|১ বছর পর্যন্ত ফ্রি VIP (বিজ্ঞাপন ছাড়া)|1 ஆண்டு வரை இலவச VIP (விளம்பரமில்லை)|1 سال تک مفت VIP (اشتہارات کے بغیر)|Jusqu'à 1 an de VIP gratuit (sans pub)|Até 1 ano de VIP grátis (sem anúncios)|VIP gratis hingga 1 tahun (tanpa iklan)|До 1 года VIP бесплатно (без рекламы)|1 yıla kadar ücretsiz VIP (reklamsız)|最大1年間無料VIP（広告なし）|最长 1 年免费 VIP（无广告）
 Get up to 1 year free VIP|1 साल तक मुफ़्त VIP पाएं|1 సంవత్సరం వరకు ఉచిత VIP|Hasta 1 año de VIP gratis|احصل على VIP مجانًا حتى سنة|১ বছর পর্যন্ত ফ্রি VIP|1 ஆண்டு வரை இலவச VIP|1 سال تک مفت VIP|Jusqu'à 1 an de VIP gratuit|Até 1 ano de VIP grátis|VIP gratis hingga 1 tahun|До 1 года VIP бесплатно|1 yıla kadar ücretsiz VIP|最大1年間無料VIP|最长 1 年免费 VIP
-When off, the Game screen stays empty|बंद करने पर गेम स्क्रीन खाली रहेगी|ఆఫ్ చేస్తే గేమ్ స్క్రీన్ ఖాళీగా ఉంటుంది|Si se apaga, la pantalla de juegos queda vacía|عند الإيقاف تبقى شاشة الألعاب فارغة|বন্ধ করলে গেম স্ক্রিন খালি থাকবে|ஆஃப் செய்தால் கேம் திரை காலியாக இருக்கும்|بند کرنے پر گیم اسکرین خالی رہے گی|Désactivé, l'écran des jeux reste vide|Desligado, a tela de jogos fica vazia|Jika mati, layar game kosong|Если выключить, экран игр будет пустым|Kapalıyken oyun ekranı boş kalır|オフにするとゲーム画面は空になります|关闭后游戏页面将为空
 + New playlist|+ नई प्लेलिस्ट|+ కొత్త ప్లేలిస్ట్|+ Nueva lista|+ قائمة جديدة|+ নতুন প্লেলিস্ট|+ புதிய பிளேலிஸ்ட்|+ نئی پلے لسٹ|+ Nouvelle playlist|+ Nova playlist|+ Playlist baru|+ Новый плейлист|+ Yeni liste|+ 新しいプレイリスト|+ 新建播放列表
 """.trimIndent()
 }

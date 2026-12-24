@@ -34,8 +34,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Downloads: web links, magnet links and .torrent files in one list. This is its own section;
- * the Games tab is not touched.
+ * Downloads: web links, magnet links and .torrent files in one list.
  */
 class DownloadsActivity : ComponentActivity() {
     private var tab = DlTab.ACTIVE
@@ -103,7 +102,7 @@ class DownloadsActivity : ComponentActivity() {
             })
             addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
             addView(adHolder, LinearLayout.LayoutParams(-1, -2))
-            addView(bottomBar(3))
+            addView(bottomBar(2))
         })
         adHolder.post { Ads.banner(this, adHolder) }
         handle(intent)

@@ -100,13 +100,14 @@ class DownloadsDeviceTest {
 
     // ---- navigation ----
 
-    @Test(timeout = 120_000) fun bothGamesAndDownloadsAreInTheBar() {
-        ActivityScenario.launch(GameActivity::class.java).use { scenario ->
+    @Test(timeout = 120_000) fun theBarHasFourTabsAndNoGame() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             Thread.sleep(1500)
             scenario.onActivity { activity ->
-                listOf("VIDEO", "MUSIC", "GAME", "DOWNLOAD", "ME").forEach { tab ->
+                listOf("VIDEO", "MUSIC", "DOWNLOAD", "ME").forEach { tab ->
                     assertEquals("tab $tab", 1, tabs(activity, tab).size)
                 }
+                assertEquals("there must be no GAME tab", 0, tabs(activity, "GAME").size)
             }
             tapTab(scenario, "DOWNLOAD")
             Thread.sleep(2500)
@@ -114,12 +115,6 @@ class DownloadsDeviceTest {
             logScreen("dl-open")
             resumed().filterIsInstance<DownloadsActivity>().forEach { it.finish() }
             Thread.sleep(800)
-        }
-        ActivityScenario.launch(DownloadsActivity::class.java).use { scenario ->
-            Thread.sleep(1500)
-            tapTab(scenario, "GAME")
-            Thread.sleep(2500)
-            assertTrue("Games did not open", resumed().any { it is GameActivity })
         }
     }
 

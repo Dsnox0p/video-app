@@ -50,8 +50,6 @@
         <activity android:name=".FilesActivity" android:exported="false" />
         <activity android:name=".NowPlayingActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity android:name=".DjActivity" android:exported="false" />
-        <activity android:name=".GamePlayActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden" />
-        <activity android:name=".GameActivity" android:exported="false" />
         <activity android:name=".MeActivity" android:exported="false" />
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".TrashActivity" android:exported="false" />

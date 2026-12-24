@@ -170,10 +170,7 @@ object Ads {
         }
     }
 
-    /** True after a game round ended; the next time the game list is shown it may show a full-screen ad. */
-    @Volatile var gameDone = false
-
-    /** Loads a full-screen ad ahead of time so that it is ready when a game round ends. */
+    /** Loads a full-screen ad ahead of time so that it is ready when it is needed. */
     fun warm(activity: Activity) {
         if (!enabled || !ready || interstitial != null || Wallet(activity).adFreeLeft() > 0) return
         InterstitialAd.load(activity.applicationContext, interstitialId, request(),
@@ -182,19 +179,6 @@ object Ads {
                     interstitial = loaded
                 }
             })
-    }
-
-    /** Full-screen ad after playing a game, at most once every [Config.GAME_AD_GAP_MS]. */
-    fun afterGame(activity: Activity) {
-        if (!enabled || !ready || !gameDone || Wallet(activity).adFreeLeft() > 0) return
-        val ad = interstitial
-        if (ad != null && SystemClock.elapsedRealtime() - lastShown > Config.GAME_AD_GAP_MS) {
-            gameDone = false
-            interstitial = null
-            lastShown = SystemClock.elapsedRealtime()
-            ad.fullScreenContentCallback = counter(activity)
-            ad.show(activity)
-        } else if (ad == null) warm(activity)
     }
 
     /** Coins are added only when the SDK reports that the reward was earned. */
