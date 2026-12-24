@@ -60,10 +60,20 @@ class DownloadsDeviceTest {
     private fun resumed(): List<Activity> =
         ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).toList()
 
+    /** Views whose content description is exactly [name]. */
+    private fun tabs(activity: Activity, name: String): List<View> {
+        val found = ArrayList<View>()
+        fun walk(v: View) {
+            if (v.contentDescription?.toString() == name) found += v
+            if (v is android.view.ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(activity.window.decorView)
+        return found
+    }
+
     private fun tapTab(scenario: ActivityScenario<out Activity>, name: String) {
         scenario.onActivity { activity ->
-            val found = ArrayList<View>()
-            activity.window.decorView.findViewsWithText(found, name, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            val found = tabs(activity, name)
             assertEquals("tab $name", 1, found.size)
             found[0].performClick()
         }
@@ -90,9 +100,7 @@ class DownloadsDeviceTest {
             Thread.sleep(1500)
             scenario.onActivity { activity ->
                 listOf("VIDEO", "MUSIC", "GAME", "DOWNLOAD", "ME").forEach { tab ->
-                    val found = ArrayList<View>()
-                    activity.window.decorView.findViewsWithText(found, tab, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
-                    assertEquals("tab $tab", 1, found.size)
+                    assertEquals("tab $tab", 1, tabs(activity, tab).size)
                 }
             }
             tapTab(scenario, "DOWNLOAD")

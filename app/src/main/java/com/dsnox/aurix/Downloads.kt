@@ -104,7 +104,8 @@ object Downloads {
     private val torrentPool = Executors.newSingleThreadExecutor()
     private val jobs = ConcurrentHashMap<String, HttpJob>()
     private val last = ConcurrentHashMap<String, Pair<Long, Long>>()
-    private var torrents: TorrentEngine? = null
+    @Volatile private var torrents: TorrentEngine? = null
+    @Volatile private var torrentUsed = 0L
     private val listeners = CopyOnWriteArrayList<Runnable>()
     private val main = Handler(Looper.getMainLooper())
     private var saved = 0L
@@ -122,7 +123,10 @@ object Downloads {
     }
 
     private val partsDir get() = File(app.getExternalFilesDir(null) ?: app.filesDir, "parts").apply { mkdirs() }
-    private fun engine() = torrents ?: TorrentEngine(app).also { torrents = it }
+    private fun engine(): TorrentEngine {
+        torrentUsed = SystemClock.elapsedRealtime()
+        return torrents ?: TorrentEngine(app).also { torrents = it }
+    }
     private fun newId() = UUID.randomUUID().toString().replace("-", "").take(12)
 
     fun listen(r: Runnable) { listeners += r }
@@ -425,8 +429,16 @@ object Downloads {
         }
         if (now - saved > 3000) { saved = now; store.save(items) }
         main.post { listeners.forEach { it.run() } }
-        if (items.none { it.torrent && (it.state == Dl.QUEUED || it.state == Dl.RUNNING || it.state == Dl.PAUSED) }) {
-            torrents?.let { torrentPool.execute { it.shutdown() }; torrents = null }
+        // The engine is closed only after it has been idle for a while, and on the same thread that
+        // starts torrents, so it can never be closed while a torrent is being added.
+        if (torrents != null && now - torrentUsed > IDLE_MS) {
+            torrentPool.execute {
+                val idle = items.none { it.torrent && (it.state == Dl.QUEUED || it.state == Dl.RUNNING || it.state == Dl.PAUSED) }
+                if (idle && SystemClock.elapsedRealtime() - torrentUsed > IDLE_MS) {
+                    torrents?.shutdown()
+                    torrents = null
+                }
+            }
         }
     }
 
@@ -471,4 +483,5 @@ object Downloads {
     fun thumbnailUri(context: Context, d: Dl): Uri? = if (d.state == Dl.DONE) uriOf(context, d) else null
 
     private const val MAX_TORRENT = 10 * 1024 * 1024
+    private const val IDLE_MS = 30_000L
 }
