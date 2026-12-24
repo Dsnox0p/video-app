@@ -57,8 +57,13 @@ class DownloadsDeviceTest {
         parts.forEachIndexed { i, part -> android.util.Log.i("NOVASHOT", "$name ${i + 1}/${parts.size} $part") }
     }
 
-    private fun resumed(): List<Activity> =
-        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).toList()
+    private fun resumed(): List<Activity> {
+        var list: List<Activity> = emptyList()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            list = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).toList()
+        }
+        return list
+    }
 
     /** Views whose content description is exactly [name]. */
     private fun tabs(activity: Activity, name: String): List<View> {

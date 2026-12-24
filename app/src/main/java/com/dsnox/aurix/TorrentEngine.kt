@@ -10,6 +10,7 @@ import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
 import org.libtorrent4j.alerts.AddTorrentAlert
 import org.libtorrent4j.alerts.Alert
+import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -40,7 +41,9 @@ class TorrentEngine(private val context: Context) {
                     }
                 }
             })
+            Log.i(TAG, "starting the session")
             s.start()
+            Log.i(TAG, "session started")
             manager = s
             return s
         } catch (e: Throwable) {
@@ -52,7 +55,8 @@ class TorrentEngine(private val context: Context) {
     fun read(file: File): TorrentInfo {
         session()
         try {
-            return TorrentInfo(file)
+            Log.i(TAG, "reading " + file.name)
+            return TorrentInfo(file).also { Log.i(TAG, "read ok: " + it.name()) }
         } catch (e: Throwable) {
             throw IOException("This is not a valid torrent file")
         }
@@ -67,10 +71,14 @@ class TorrentEngine(private val context: Context) {
             d.name = info.name()
             d.total = info.totalSize()
             d.totalPieces = info.numPieces()
+            Log.i(TAG, "adding torrent file")
             s.download(info, saveDir, null, null, null, TorrentFlags.APPLY_IP_FILTER)
+            Log.i(TAG, "torrent file added")
         } else {
             d.infoHash = DlLogic.magnetHash(d.url) ?: throw IOException("This magnet link is not valid")
+            Log.i(TAG, "adding magnet")
             s.download(d.url, saveDir, TorrentFlags.APPLY_IP_FILTER)
+            Log.i(TAG, "magnet added")
         }
     }
 
@@ -88,6 +96,7 @@ class TorrentEngine(private val context: Context) {
         val h = handles.remove(d.infoHash) ?: return
         val s = manager ?: return
         if (!h.isValid) return
+        Log.i(TAG, "removing a torrent")
         if (deleteFiles) s.remove(h, SessionHandle.DELETE_FILES) else s.remove(h)
     }
 
@@ -119,8 +128,13 @@ class TorrentEngine(private val context: Context) {
     @Synchronized
     fun shutdown() {
         val s = manager ?: return
+        Log.i(TAG, "stopping the session")
         manager = null
         handles.clear()
         runCatching { s.stop() }
+    }
+
+    private companion object {
+        const val TAG = "NOVATORRENT"
     }
 }

@@ -61,4 +61,4 @@ jobs:
           arch: x86_64
           target: google_apis
           script: >-
-            adb logcat -G 8M; timeout 600 gradle connectedDebugAndroidTest --no-daemon; code=$?; adb logcat -d -s NOVASHOT:I ADPROBE:I | cut -c1-4000; if [ $code -ne 0 ]; then adb logcat -d | grep -E "TestRunner: (started|failed)|AndroidRuntime|ANR in|at com\.dsnox|Lifecycle status change" | tail -250; exit 1; fi
+            adb logcat -G 8M; timeout 600 gradle connectedDebugAndroidTest --no-daemon; code=$?; adb logcat -d -s NOVASHOT:I ADPROBE:I | cut -c1-4000; if [ $code -ne 0 ]; then adb logcat -d | grep -E "TestRunner: (started|failed)|AndroidRuntime|ANR in|at com\.dsnox|Lifecycle status change|NOVATORRENT|Fatal signal|DEBUG +:|libc +:|#[0-9]+ pc " | tail -300; exit 1; fi
