@@ -462,6 +462,11 @@ object Downloads {
         val uri = uriOf(activity, d)
         if (uri == null) { activity.message("The file is not on the phone any more"); return }
         val type = d.mime.ifEmpty { DlExport.mimeOf(d.name) }
+        // Videos and songs play inside Nova Player itself.
+        if (DlLogic.group(d.name, d.mime) in setOf("video", "audio")) {
+            activity.startActivity(Intent(activity, PlayerActivity::class.java).setData(uri))
+            return
+        }
         try {
             activity.startActivity(Intent.createChooser(
                 Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), d.name))

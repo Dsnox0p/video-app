@@ -65,15 +65,16 @@ class Dl(val id: String, val kind: String, var url: String) {
     }
 }
 
-/** The five lists of the Downloads screen. */
+/**
+ * The three lists of the Downloads screen. Paused and failed items stay in Active, so nothing
+ * is hidden: each one shows its own Resume or Retry button there.
+ */
 enum class DlTab(val title: String) {
-    ACTIVE("Active"), COMPLETED("Completed"), PAUSED("Paused"), FAILED("Failed"), HISTORY("History");
+    ACTIVE("Active"), COMPLETED("Completed"), HISTORY("History");
 
     fun holds(d: Dl) = when (this) {
-        ACTIVE -> d.state == Dl.QUEUED || d.state == Dl.RUNNING
+        ACTIVE -> d.state == Dl.QUEUED || d.state == Dl.RUNNING || d.state == Dl.PAUSED || d.state == Dl.FAILED
         COMPLETED -> d.state == Dl.DONE
-        PAUSED -> d.state == Dl.PAUSED
-        FAILED -> d.state == Dl.FAILED
         HISTORY -> d.state == Dl.DONE || d.state == Dl.FAILED || d.state == Dl.CANCELED
     }
 }

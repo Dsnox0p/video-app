@@ -233,7 +233,7 @@ class DownloadsDeviceTest {
         assertEquals(d.error, Dl.RUNNING, d.state)
         Downloads.pause(d)
         assertEquals(Dl.PAUSED, d.state)
-        assertTrue(DlTab.PAUSED.holds(d))
+        assertTrue(DlTab.ACTIVE.holds(d))
         Thread.sleep(800)
         Downloads.resume(d)
         assertEquals(Dl.RUNNING, d.state)
@@ -259,7 +259,7 @@ class DownloadsDeviceTest {
         ActivityScenario.launch(DownloadsActivity::class.java).use { scenario ->
             Thread.sleep(1800)
             logScreen("dl-active")
-            listOf("Paused", "Failed", "Completed", "History").forEach { tab ->
+            listOf("Completed", "History").forEach { tab ->
                 scenario.onActivity { activity ->
                     val found = ArrayList<View>()
                     activity.window.decorView.findViewsWithText(found, tab, View.FIND_VIEWS_WITH_TEXT)
@@ -269,6 +269,32 @@ class DownloadsDeviceTest {
                 Thread.sleep(700)
                 logScreen("dl-" + tab.lowercase())
             }
+        }
+    }
+
+    @Test(timeout = 120_000) fun aFinishedVideoPlaysInsideNova() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.getExternalFilesDir(null), "novaplay-${System.currentTimeMillis()}.mp4")
+        file.writeBytes(ByteArray(4096) { it.toByte() })
+        val d = Dl("play-" + System.nanoTime(), Dl.HTTP, "https://example.com/clip.mp4").also {
+            it.name = file.name; it.state = Dl.DONE; it.total = file.length(); it.out = file.absolutePath
+            made += it; Downloads.items.add(0, it)
+        }
+        val monitor = InstrumentationRegistry.getInstrumentation()
+            .addMonitor(PlayerActivity::class.java.name, null, false)
+        try {
+            ActivityScenario.launch(DownloadsActivity::class.java).use { scenario ->
+                scenario.onActivity { Downloads.open(it, d) }
+                val player = monitor.waitForActivityWithTimeout(30_000)
+                assertNotNull("the video did not open in Nova Player", player)
+                assertTrue(player.intent.dataString.orEmpty().contains(file.name))
+                Thread.sleep(1500)
+                logScreen("dl-play-in-app")
+                player.finish()
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().removeMonitor(monitor)
+            file.delete()
         }
     }
 
