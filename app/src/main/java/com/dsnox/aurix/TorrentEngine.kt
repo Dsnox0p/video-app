@@ -1,19 +1,16 @@
 package com.dsnox.aurix
 
 import android.content.Context
-import org.libtorrent4j.AlertListener
 import org.libtorrent4j.SessionHandle
 import org.libtorrent4j.SessionManager
+import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
-import org.libtorrent4j.alerts.AddTorrentAlert
-import org.libtorrent4j.alerts.Alert
 import android.util.Log
 import java.io.File
 import java.io.IOException
-import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Torrent downloads with libtorrent4j. libtorrent finds peers (trackers, DHT, peer exchange),
@@ -22,7 +19,6 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class TorrentEngine(private val context: Context) {
     private var manager: SessionManager? = null
-    private val handles = ConcurrentHashMap<String, TorrentHandle>()
 
     val saveDir: File
         get() = File(context.getExternalFilesDir(null) ?: context.filesDir, "torrents").apply { mkdirs() }
@@ -32,15 +28,6 @@ class TorrentEngine(private val context: Context) {
         manager?.let { return it }
         try {
             val s = SessionManager()
-            s.addListener(object : AlertListener {
-                override fun types(): IntArray? = null
-                override fun alert(alert: Alert<*>) {
-                    if (alert is AddTorrentAlert) {
-                        val h = alert.handle()
-                        if (h != null && h.isValid) handles[h.infoHash().toHex()] = h
-                    }
-                }
-            })
             Log.i(TAG, "starting the session")
             s.start()
             Log.i(TAG, "session started")
@@ -82,27 +69,36 @@ class TorrentEngine(private val context: Context) {
         }
     }
 
+    /**
+     * Asks the session for the torrent's handle each time. A handle taken from an alert must not be kept:
+     * it points into the alert, which is freed after the listener returns, and using it later crashes.
+     */
+    private fun find(d: Dl): TorrentHandle? {
+        val s = manager ?: return null
+        if (d.infoHash.length != 40) return null
+        return try { s.find(Sha1Hash.parseHex(d.infoHash))?.takeIf { it.isValid } } catch (e: Throwable) { null }
+    }
+
     fun pause(d: Dl) {
-        handles[d.infoHash]?.takeIf { it.isValid }?.pause()
+        find(d)?.pause()
     }
 
     fun resume(d: Dl) {
-        val h = handles[d.infoHash]
-        if (h != null && h.isValid) h.resume() else add(d)
+        val h = find(d)
+        if (h != null) h.resume() else add(d)
     }
 
     /** Takes the torrent out of the session. The files are deleted only when asked. */
     fun drop(d: Dl, deleteFiles: Boolean) {
-        val h = handles.remove(d.infoHash) ?: return
         val s = manager ?: return
-        if (!h.isValid) return
+        val h = find(d) ?: return
         Log.i(TAG, "removing a torrent")
         if (deleteFiles) s.remove(h, SessionHandle.DELETE_FILES) else s.remove(h)
     }
 
     /** Copies the live numbers into the record. Returns true when every wanted piece is downloaded. */
     fun update(d: Dl): Boolean {
-        val h = handles[d.infoHash]?.takeIf { it.isValid } ?: return false
+        val h = find(d) ?: return false
         val st = h.status()
         d.speed = st.downloadRate().toLong()
         d.seeds = st.numSeeds()
@@ -130,7 +126,6 @@ class TorrentEngine(private val context: Context) {
         val s = manager ?: return
         Log.i(TAG, "stopping the session")
         manager = null
-        handles.clear()
         runCatching { s.stop() }
     }
 
