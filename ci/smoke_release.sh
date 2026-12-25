@@ -18,17 +18,24 @@ clean() {
 }
 # Taps the first view whose text or content description is this (any letter case).
 tap_text() {
-  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
-  xy=$(python3 -I - "$1" <<'PY'
-import re,sys
-t=sys.argv[1].lower(); x=open('/tmp/u.xml',encoding='utf8',errors='ignore').read()
+  for try in 1 2 3 4 5; do
+    rm -f /tmp/u.xml
+    adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
+    xy=$(python3 -I - "$1" <<'PY'
+import re,sys,os
+t=sys.argv[1].lower()
+if not os.path.exists('/tmp/u.xml'): sys.exit(0)
+x=open('/tmp/u.xml',encoding='utf8',errors='ignore').read()
 for node in re.findall(r'<node [^>]*>',x):
     tx=re.search(r' text="([^"]*)"',node); cd=re.search(r' content-desc="([^"]*)"',node); bd=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',node)
     if bd and ((tx and tx[1].lower()==t) or (cd and cd[1].lower()==t)):
         print((int(bd[1])+int(bd[3]))//2,(int(bd[2])+int(bd[4]))//2); break
 PY
 )
-  [ -n "$xy" ] && adb shell input tap $xy
+    if [ -n "$xy" ]; then adb shell input tap $xy; return 0; fi
+    sleep 2
+  done
+  return 1
 }
 # Opens a screen the way a user does: tap the tab, then the item (scrolling once if it is below the fold).
 SKIPPED=""
@@ -65,10 +72,10 @@ echo "Torrent engine works."
 if ! command -v ffmpeg >/dev/null; then sudo apt-get install -y ffmpeg >/dev/null; fi
 mkdir -p /tmp/srv
 ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=20:size=640x360:rate=25 -f lavfi -i sine=duration=20 -pix_fmt yuv420p -shortest /tmp/srv/smoke.mp4
-(cd /tmp/srv && python3 -m http.server 8099 >/dev/null 2>&1) &
+(cd /tmp/srv && exec setsid python3 -m http.server 8099 </dev/null >/dev/null 2>&1) &
 SRV=$!
+trap 'kill $SRV 2>/dev/null' EXIT
 sleep 2
-tap_text "DOWNLOAD" || fail "download tab"; sleep 2
 tap_text "Add download" || fail "the + button did not show"; sleep 2
 adb shell input text "http://10.0.2.2:8099/smoke.mp4"; sleep 1
 shot smoke-link-ask

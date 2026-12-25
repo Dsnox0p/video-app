@@ -67,7 +67,7 @@ jobs:
   # and signed with a throw-away key) and checks on the emulator that it still opens, plays and downloads.
   release-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
