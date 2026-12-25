@@ -1,6 +1,7 @@
-name: Release APK
+name: Release APK and AAB
 # Starts when the branch named "release" is pushed. It builds the real-ads APK and signs it with
-# the permanent key that is stored in the repository secrets.
+# the permanent key that is stored in the repository secrets. It makes both an APK (for direct
+# download and most stores) and an AAB (for Google Play).
 on:
   push:
     branches: ['release']
@@ -32,23 +33,40 @@ jobs:
         run: |
           echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
           export RELEASE_KEYSTORE="$RUNNER_TEMP/release.keystore"
-          gradle testDebugUnitTest assembleRelease --no-daemon
-      - name: Check the signature and the ad ids
+          gradle testDebugUnitTest assembleRelease bundleRelease --no-daemon
+      - name: Check the signature, the protection and the ad ids
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
-          test -f "$APK"
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -f "$APK"; test -f "$AAB"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          AAPT2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          FP="c022cf613ca1914453570fb4e1e032a7cae1844ca01a9df28d6e2612d0dd3714"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/certs.txt" | grep -E "Verified using|certificate SHA-256"
-          # The APK must carry the permanent key (fingerprint C0:22:CF:61:...:D0:DD:37:14)
-          grep -qi "c022cf613ca1914453570fb4e1e032a7cae1844ca01a9df28d6e2612d0dd3714" "$RUNNER_TEMP/certs.txt"
+          # Both files must carry the permanent key (fingerprint C0:22:CF:61:...:D0:DD:37:14)
+          grep -qi "$FP" "$RUNNER_TEMP/certs.txt"
+          keytool -printcert -jarfile "$AAB" | tee "$RUNNER_TEMP/aabcerts.txt" | grep "SHA256"
+          tr -d ':' < "$RUNNER_TEMP/aabcerts.txt" | grep -qi "$FP"
+          # Nobody may attach a debugger to the release app
+          if "$AAPT2" dump badging "$APK" | grep -q "application-debuggable"; then echo "The release app is debuggable"; exit 1; fi
+          # R8 must have renamed our classes: the readable class names must be gone from the code
+          for d in $(unzip -Z1 "$APK" | grep '^classes.*\.dex$'); do
+            if unzip -p "$APK" "$d" | strings | grep -q "Lcom/dsnox/aurix/Wallet;"; then echo "Class names are still readable in $d"; exit 1; fi
+          done
+          echo "Class names are hidden."
           echo "Real AdMob id found in dex files:"
           for d in $(unzip -Z1 "$APK" | grep '^classes.*\.dex$'); do unzip -p "$APK" "$d" | strings | grep -c "ca-app-pub-2753919919349152" || true; done
+          # The Google test ad ids must not be in the release
+          for d in $(unzip -Z1 "$APK" | grep '^classes.*\.dex$'); do
+            if unzip -p "$APK" "$d" | strings | grep -q "ca-app-pub-3940256099942544"; then echo "Test ad id found in the release"; exit 1; fi
+          done
       - name: Publish
         run: |
           VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)
           # The expected signing key: C0:22:CF:61:...:D0:DD:37:14
           cp app/build/outputs/apk/release/app-release.apk nova-player-$VERSION.apk
-          gh release create "v$VERSION" "nova-player-$VERSION.apk" --target "${{ github.sha }}" \
-            --title "Nova Player $VERSION" --notes "Release build, signed with the permanent key."
+          cp app/build/outputs/bundle/release/app-release.aab nova-player-$VERSION.aab
+          gh release create "v$VERSION" "nova-player-$VERSION.apk" "nova-player-$VERSION.aab" --target "${{ github.sha }}" \
+            --title "Nova Player $VERSION" --notes "Release build, signed with the permanent key. The APK is for direct install and most stores; the AAB is for Google Play."
         env:
           GH_TOKEN: ${{ github.token }}

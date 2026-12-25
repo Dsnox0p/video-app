@@ -35,6 +35,8 @@ android {
             }
         }
     }
+    // Set only by the CI smoke test: same minified build, but with Google's test ads and an emulator torrent library.
+    def smokeBuild = project.hasProperty('smokeBuild')
     buildFeatures { buildConfig true }
     // The release build is checked by the emulator tests; lint's fatal check stopped it on a false alarm.
     lint {
@@ -51,12 +53,16 @@ android {
             buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-3940256099942544/9257395921"'
         }
         release {
+            // R8 shrinks the code and renames every class, method and field, so the app is much harder to read.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv('RELEASE_KEYSTORE')) signingConfig signingConfigs.release
-            manifestPlaceholders = [admobAppId: 'ca-app-pub-2753919919349152~5622744068']
-            buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-2753919919349152/3725365155"'
-            buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-2753919919349152/1973299788"'
-            buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-2753919919349152/5800864158"'
-            buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-2753919919349152/7061974934"'
+            manifestPlaceholders = [admobAppId: smokeBuild ? 'ca-app-pub-3940256099942544~3347511713' : 'ca-app-pub-2753919919349152~5622744068']
+            buildConfigField 'String', 'BANNER_ID', smokeBuild ? '"ca-app-pub-3940256099942544/6300978111"' : '"ca-app-pub-2753919919349152/3725365155"'
+            buildConfigField 'String', 'INTERSTITIAL_ID', smokeBuild ? '"ca-app-pub-3940256099942544/1033173712"' : '"ca-app-pub-2753919919349152/1973299788"'
+            buildConfigField 'String', 'REWARDED_ID', smokeBuild ? '"ca-app-pub-3940256099942544/5224354917"' : '"ca-app-pub-2753919919349152/5800864158"'
+            buildConfigField 'String', 'APP_OPEN_ID', smokeBuild ? '"ca-app-pub-3940256099942544/9257395921"' : '"ca-app-pub-2753919919349152/7061974934"'
         }
     }
     compileOptions {
@@ -82,6 +88,7 @@ dependencies {
     implementation 'org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39'
     implementation 'org.libtorrent4j:libtorrent4j-android-arm:2.1.0-39'
     debugImplementation 'org.libtorrent4j:libtorrent4j-android-x86_64:2.1.0-39'
+    if (project.hasProperty('smokeBuild')) releaseImplementation 'org.libtorrent4j:libtorrent4j-android-x86_64:2.1.0-39'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'
     androidTestImplementation 'androidx.test:runner:1.6.2'
