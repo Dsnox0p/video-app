@@ -60,14 +60,6 @@ echo "All screens opened."
 tap_text "DOWNLOAD" || fail "download tab"; sleep 2
 tap_text "Browser" || fail "the browser button did not show"; sleep 8; alive browser; clean browser; shot smoke-browser
 adb shell input keyevent KEYCODE_BACK; sleep 1
-# A magnet link, opened from outside: starts the torrent engine (native library + renamed classes).
-adb shell am start -W -a android.intent.action.VIEW -d "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke" -n $PKG/com.dsnox.aurix.DownloadsActivity >/dev/null
-sleep 3; shot smoke-magnet-ask
-tap_text "Add" || fail "the Add button did not show"
-sleep 10; alive torrent; clean torrent
-adb logcat -d | grep -q NOVATORRENT || fail "the torrent engine did not start"
-shot smoke-torrent
-echo "Torrent engine works."
 # A web link downloaded from a small server on this machine, then played in Nova's own player.
 if ! command -v ffmpeg >/dev/null; then sudo apt-get install -y ffmpeg >/dev/null; fi
 mkdir -p /tmp/srv
@@ -89,4 +81,13 @@ if adb logcat -d | grep -E "Playback error|ExoPlaybackException"; then fail "the
 shot smoke-video
 kill $SRV 2>/dev/null
 echo "Link download and in-app playback work."
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# A magnet link, opened from outside: starts the torrent engine (native library + renamed classes).
+adb shell am start -W -a android.intent.action.VIEW -d "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=smoke" -n $PKG/com.dsnox.aurix.DownloadsActivity >/dev/null
+sleep 3; shot smoke-magnet-ask
+tap_text "Add" || fail "the Add button did not show"
+sleep 10; alive torrent; clean torrent
+adb logcat -d | grep -q NOVATORRENT || fail "the torrent engine did not start"
+shot smoke-torrent
+echo "Torrent engine works."
 echo "SMOKE OK"
