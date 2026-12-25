@@ -16,19 +16,20 @@ clean() {
   if grep -A4 "FATAL EXCEPTION" /tmp/log.txt | grep -q "Process: $PKG"; then grep -A12 "FATAL EXCEPTION" /tmp/log.txt | head -30; fail "crash after $1"; fi
   if grep -E "UnsatisfiedLinkError|NoSuchMethodError|NoSuchFieldError|ClassNotFoundException|Fatal signal" /tmp/log.txt | grep -E "dsnox|novaplayer|libtorrent|androidx|media3|coil|gms\.ads"; then fail "broken code after $1"; fi
 }
-# Taps the first view whose text or content description is this (any letter case).
+# Taps the first view whose text or content description is this (any letter case); "prefix" also accepts "Completed 1" for "Completed".
 tap_text() {
   for try in 1 2 3 4 5; do
     rm -f /tmp/u.xml
     adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml /tmp/u.xml >/dev/null 2>&1
-    xy=$(python3 -I - "$1" <<'PY'
+    xy=$(python3 -I - "$1" "$2" <<'PY'
 import re,sys,os
-t=sys.argv[1].lower()
+t=sys.argv[1].lower(); prefix=len(sys.argv)>2 and sys.argv[2]=="prefix"
 if not os.path.exists('/tmp/u.xml'): sys.exit(0)
 x=open('/tmp/u.xml',encoding='utf8',errors='ignore').read()
 for node in re.findall(r'<node [^>]*>',x):
     tx=re.search(r' text="([^"]*)"',node); cd=re.search(r' content-desc="([^"]*)"',node); bd=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',node)
-    if bd and ((tx and tx[1].lower()==t) or (cd and cd[1].lower()==t)):
+    same=(lambda v: v.lower().startswith(t)) if prefix else (lambda v: v.lower()==t)
+    if bd and ((tx and same(tx[1])) or (cd and same(cd[1]))):
         print((int(bd[1])+int(bd[3]))//2,(int(bd[2])+int(bd[4]))//2); break
 PY
 )
@@ -73,7 +74,7 @@ adb shell input text "http://10.0.2.2:8099/smoke.mp4"; sleep 1
 shot smoke-link-ask
 tap_text "Download" || fail "the Download button did not show"
 sleep 10; alive "link download"; clean "link download"
-tap_text "Completed" || fail "Completed tab"; sleep 2
+tap_text "Completed" prefix || fail "Completed tab"; sleep 2
 shot smoke-completed
 tap_text "Open" || fail "no finished download to open"
 sleep 8; alive player; clean player
