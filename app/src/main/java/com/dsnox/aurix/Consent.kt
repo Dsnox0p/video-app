@@ -34,9 +34,12 @@ object Consent {
             val consent = org.json.JSONObject().put("gdpr_consent_available", true)
                 .put("gdpr", if (canChange(activity)) "1" else "0")
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                com.inmobi.sdk.InMobiSdk.init(app, BuildConfig.INMOBI_ACCOUNT, consent) { error ->
-                    if (error == null) Ads.sdkReady()
-                }
+                com.inmobi.sdk.InMobiSdk.init(app, BuildConfig.INMOBI_ACCOUNT, consent,
+                    object : com.inmobi.sdk.SdkInitializationListener {
+                        override fun onInitializationComplete(error: Error?) {
+                            if (error == null) Ads.sdkReady()
+                        }
+                    })
             }
         } else Thread { MobileAds.initialize(app) { Ads.sdkReady() } }.start()
     }
