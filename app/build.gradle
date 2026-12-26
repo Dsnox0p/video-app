@@ -51,6 +51,10 @@ android {
             buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-3940256099942544/1033173712"'
             buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
             buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-3940256099942544/9257395921"'
+            buildConfigField 'String', 'INMOBI_ACCOUNT', '""'
+            buildConfigField 'String', 'INMOBI_BANNER', '""'
+            buildConfigField 'String', 'INMOBI_INTERSTITIAL', '""'
+            buildConfigField 'String', 'INMOBI_REWARDED', '""'
         }
         release {
             // R8 shrinks the code and renames every class, method and field, so the app is much harder to read.
@@ -63,6 +67,11 @@ android {
             buildConfigField 'String', 'INTERSTITIAL_ID', smokeBuild ? '"ca-app-pub-3940256099942544/1033173712"' : '"ca-app-pub-2753919919349152/1973299788"'
             buildConfigField 'String', 'REWARDED_ID', smokeBuild ? '"ca-app-pub-3940256099942544/5224354917"' : '"ca-app-pub-2753919919349152/5800864158"'
             buildConfigField 'String', 'APP_OPEN_ID', smokeBuild ? '"ca-app-pub-3940256099942544/9257395921"' : '"ca-app-pub-2753919919349152/7061974934"'
+            // InMobi: fill these in when the InMobi account and placements are ready; empty keeps Google ads.
+            buildConfigField 'String', 'INMOBI_ACCOUNT', '""'
+            buildConfigField 'String', 'INMOBI_BANNER', '""'
+            buildConfigField 'String', 'INMOBI_INTERSTITIAL', '""'
+            buildConfigField 'String', 'INMOBI_REWARDED', '""'
         }
     }
     compileOptions {
@@ -83,6 +92,7 @@ dependencies {
     implementation 'io.coil-kt:coil-video:2.7.0'
     implementation 'com.google.android.gms:play-services-ads:23.6.0'
     implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
+    implementation 'com.inmobi.monetization:inmobi-ads-kotlin:11.6.0'
     // Torrent engine. The phone libraries are separate files; the 64-bit PC one is only for the emulator tests.
     implementation 'org.libtorrent4j:libtorrent4j:2.1.0-39'
     implementation 'org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39'

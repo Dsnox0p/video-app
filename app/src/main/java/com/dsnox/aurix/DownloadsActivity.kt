@@ -126,7 +126,7 @@ class DownloadsActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        (adHolder.getChildAt(0) as? com.google.android.gms.ads.AdView)?.destroy()
+        Ads.destroyIn(adHolder)
         super.onDestroy()
     }
 

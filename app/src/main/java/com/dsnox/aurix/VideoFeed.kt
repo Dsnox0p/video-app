@@ -98,7 +98,7 @@ class FeedAdapter(
     }
 
     fun destroyAds() {
-        adViews.values.forEach { (it.getChildAt(0) as? AdView)?.destroy() }
+        adViews.values.forEach { Ads.destroyIn(it) }
         adViews.clear()
     }
 

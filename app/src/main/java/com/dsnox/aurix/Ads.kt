@@ -4,6 +4,11 @@ import android.app.Activity
 import android.os.SystemClock
 import android.widget.FrameLayout
 import android.widget.Toast
+import com.inmobi.ads.AdMetaInfo
+import com.inmobi.ads.InMobiAdRequestStatus
+import com.inmobi.ads.InMobiBanner
+import com.inmobi.ads.InMobiInterstitial
+import com.inmobi.ads.listeners.InterstitialAdEventListener
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
@@ -43,9 +48,53 @@ object Ads {
      */
     @Volatile var testAds = BuildConfig.DEBUG
 
+    /**
+     * InMobi serves the ads when its account and banner IDs are filled in (app/build.gradle) and Test ads is OFF.
+     * Otherwise Google's test ads are used, so the owner never taps a real ad by mistake. Decided at start-up.
+     */
+    @Volatile var inmobi = false
+        private set
+
     fun loadSetting(context: android.content.Context) {
         testAds = BuildConfig.DEBUG || context.getSharedPreferences("ads", android.content.Context.MODE_PRIVATE)
             .getBoolean("test", false)
+        inmobi = !testAds && BuildConfig.INMOBI_ACCOUNT.isNotEmpty() && BuildConfig.INMOBI_BANNER.toLongOrNull() != null
+    }
+
+    private fun id(text: String) = text.toLongOrNull()
+    private var imInterstitial: InMobiInterstitial? = null
+    private var imLoadingInterstitial = false
+
+    /** Removes an ad view of either network from its holder. */
+    fun destroyIn(holder: FrameLayout) {
+        when (val v = holder.getChildAt(0)) {
+            is AdView -> v.destroy()
+            is InMobiBanner -> v.destroy()
+        }
+        holder.removeAllViews()
+    }
+
+    private fun loadInMobiInterstitial(activity: Activity) {
+        val placement = id(BuildConfig.INMOBI_INTERSTITIAL) ?: return
+        if (imLoadingInterstitial || imInterstitial != null) return
+        imLoadingInterstitial = true
+        val ad = InMobiInterstitial(activity, placement, object : InterstitialAdEventListener() {
+            override fun onAdLoadSucceeded(ad: InMobiInterstitial, info: AdMetaInfo) {
+                imLoadingInterstitial = false
+                imInterstitial = ad
+            }
+
+            override fun onAdLoadFailed(ad: InMobiInterstitial, status: InMobiAdRequestStatus) {
+                imLoadingInterstitial = false
+            }
+
+            override fun onAdDisplayed(ad: InMobiInterstitial, info: AdMetaInfo) = Backend.adShown(activity)
+
+            override fun onAdDismissed(ad: InMobiInterstitial) {
+                imInterstitial = null
+            }
+        })
+        ad.load()
     }
 
     fun toggleTestAds(context: android.content.Context): Boolean {
@@ -91,7 +140,7 @@ object Ads {
      * A cold start waits up to 6 seconds for the ad; after that the app is simply used without it.
      */
     fun appOpen(activity: Activity, away: Long, cold: Boolean = false) {
-        if (!enabled || Wallet(activity).adFreeLeft() > 0) return
+        if (!enabled || inmobi || Wallet(activity).adFreeLeft() > 0) return
         val now = SystemClock.elapsedRealtime()
         if (cold) {
             opening = java.lang.ref.WeakReference(activity)
@@ -134,10 +183,15 @@ object Ads {
 
     fun banner(activity: Activity, holder: FrameLayout, size: AdSize = wide(activity)) {
         if (Wallet(activity).adFreeLeft() > 0) {
-            (holder.getChildAt(0) as? AdView)?.destroy()
-            holder.removeAllViews()
+            destroyIn(holder)
         } else if (!ready) {
             holder.postDelayed({ if (!activity.isDestroyed) banner(activity, holder, size) }, 1000)
+        } else if (holder.childCount == 0 && inmobi) {
+            val placement = id(BuildConfig.INMOBI_BANNER) ?: return
+            val view = InMobiBanner(activity, placement)
+            holder.addView(view, FrameLayout.LayoutParams(size.getWidthInPixels(activity),
+                size.getHeightInPixels(activity), android.view.Gravity.CENTER))
+            view.load()
         } else if (holder.childCount == 0) {
             val view = AdView(activity)
             view.setAdSize(size)
@@ -153,6 +207,16 @@ object Ads {
     /** Shows a full-screen ad after returning from a video, at most once per gap. */
     fun afterVideo(activity: Activity) {
         if (!enabled || !ready || Wallet(activity).adFreeLeft() > 0) return
+        if (inmobi) {
+            val shown = imInterstitial
+            if (shown != null && shown.isReady() && videoWatched &&
+                SystemClock.elapsedRealtime() - lastShown > Config.INTERSTITIAL_GAP_MS) {
+                videoWatched = false
+                lastShown = SystemClock.elapsedRealtime()
+                shown.show()
+            } else if (shown == null) loadInMobiInterstitial(activity)
+            return
+        }
         val ad = interstitial
         if (ad != null && videoWatched && SystemClock.elapsedRealtime() - lastShown > Config.INTERSTITIAL_GAP_MS) {
             videoWatched = false
@@ -173,6 +237,7 @@ object Ads {
     /** Loads a full-screen ad ahead of time so that it is ready when it is needed. */
     fun warm(activity: Activity) {
         if (!enabled || !ready || interstitial != null || Wallet(activity).adFreeLeft() > 0) return
+        if (inmobi) return loadInMobiInterstitial(activity)
         InterstitialAd.load(activity.applicationContext, interstitialId, request(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(loaded: InterstitialAd) {
@@ -191,6 +256,7 @@ object Ads {
         if (loadingRewarded) return
         loadingRewarded = true
         toast(activity, "Loading ad…")
+        if (inmobi) return rewardedInMobi(activity, coins, earned, done)
         RewardedAd.load(activity.applicationContext, rewardedId, request(), object : RewardedAdLoadCallback() {
             override fun onAdFailedToLoad(error: LoadAdError) {
                 loadingRewarded = false
@@ -227,6 +293,49 @@ object Ads {
                 }
             }
         })
+    }
+
+    /** InMobi shows rewarded video through its interstitial class; the reward is given when it reports it unlocked. */
+    private fun rewardedInMobi(activity: Activity, coins: Boolean, earned: () -> Unit, done: () -> Unit) {
+        val placement = id(BuildConfig.INMOBI_REWARDED)
+        if (placement == null) {
+            loadingRewarded = false
+            toast(activity, "No ad available. Check your internet and try again")
+            return
+        }
+        var claimed = false
+        val ad = InMobiInterstitial(activity, placement, object : InterstitialAdEventListener() {
+            override fun onAdLoadSucceeded(ad: InMobiInterstitial, info: AdMetaInfo) {
+                if (activity.isFinishing || activity.isDestroyed) loadingRewarded = false else ad.show()
+            }
+
+            override fun onAdLoadFailed(ad: InMobiInterstitial, status: InMobiAdRequestStatus) {
+                loadingRewarded = false
+                toast(activity, "No ad available. Check your internet and try again")
+            }
+
+            override fun onAdDisplayed(ad: InMobiInterstitial, info: AdMetaInfo) = Backend.adShown(activity)
+
+            override fun onRewardsUnlocked(ad: InMobiInterstitial, rewards: MutableMap<Any, Any>?) {
+                if (claimed) return
+                claimed = true
+                if (coins) {
+                    Wallet(activity).reward()
+                    toast(activity, "+${Config.REWARD_COINS} coins")
+                }
+                earned()
+            }
+
+            override fun onAdDismissed(ad: InMobiInterstitial) {
+                loadingRewarded = false
+                done()
+            }
+
+            override fun onAdDisplayFailed(ad: InMobiInterstitial) {
+                loadingRewarded = false
+            }
+        })
+        ad.load()
     }
 
     private fun toast(activity: Activity, text: String) =
