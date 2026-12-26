@@ -13,7 +13,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.SystemClock
-import com.google.android.gms.ads.AdSize
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.media.audiofx.AudioEffect

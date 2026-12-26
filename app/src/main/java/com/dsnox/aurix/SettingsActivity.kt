@@ -165,7 +165,7 @@ class SettingsActivity : ComponentActivity() {
             setOnClickListener {
                 if (++taps >= 7) {
                     taps = 0
-                    message(if (Ads.toggleTestAds(this@SettingsActivity)) "Test ads are ON" else "Test ads are OFF")
+                    message(if (Ads.toggleTestAds(this@SettingsActivity)) "Ads are OFF on this phone (safe mode)" else "Ads are ON on this phone")
                 }
             }
         })
@@ -191,7 +191,6 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         card(R.drawable.ic_info, "Privacy policy") { startActivity(Intent(this, PrivacyActivity::class.java)) }
-        if (Consent.canChange(this)) card(R.drawable.ic_info, "Ad privacy choices") { Consent.change(this) }
         content.addView(note("© 2026 Nova Player").apply {
             gravity = android.view.Gravity.CENTER
             setPadding(0, dp(18), 0, 0)

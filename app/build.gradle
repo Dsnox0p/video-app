@@ -46,11 +46,6 @@ android {
     buildTypes {
         // Testing builds use Google's public test ads, so nobody can click real ads by mistake.
         debug {
-            manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
-            buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-3940256099942544/6300978111"'
-            buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-3940256099942544/1033173712"'
-            buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
-            buildConfigField 'String', 'APP_OPEN_ID', '"ca-app-pub-3940256099942544/9257395921"'
             buildConfigField 'String', 'INMOBI_ACCOUNT', '""'
             buildConfigField 'String', 'INMOBI_BANNER', '""'
             buildConfigField 'String', 'INMOBI_INTERSTITIAL', '""'
@@ -62,11 +57,6 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             if (System.getenv('RELEASE_KEYSTORE')) signingConfig signingConfigs.release
-            manifestPlaceholders = [admobAppId: smokeBuild ? 'ca-app-pub-3940256099942544~3347511713' : 'ca-app-pub-2753919919349152~5622744068']
-            buildConfigField 'String', 'BANNER_ID', smokeBuild ? '"ca-app-pub-3940256099942544/6300978111"' : '"ca-app-pub-2753919919349152/3725365155"'
-            buildConfigField 'String', 'INTERSTITIAL_ID', smokeBuild ? '"ca-app-pub-3940256099942544/1033173712"' : '"ca-app-pub-2753919919349152/1973299788"'
-            buildConfigField 'String', 'REWARDED_ID', smokeBuild ? '"ca-app-pub-3940256099942544/5224354917"' : '"ca-app-pub-2753919919349152/5800864158"'
-            buildConfigField 'String', 'APP_OPEN_ID', smokeBuild ? '"ca-app-pub-3940256099942544/9257395921"' : '"ca-app-pub-2753919919349152/7061974934"'
             // InMobi (the CI smoke build keeps these empty so that no real ad is requested there).
             buildConfigField 'String', 'INMOBI_ACCOUNT', smokeBuild ? '""' : '"d6a2d1e432aa4d588195342d419aa8a0"'
             buildConfigField 'String', 'INMOBI_BANNER', smokeBuild ? '""' : '"10000948735"'
@@ -90,8 +80,6 @@ dependencies {
     implementation 'androidx.media3:media3-session:1.5.1'
     implementation 'io.coil-kt:coil:2.7.0'
     implementation 'io.coil-kt:coil-video:2.7.0'
-    implementation 'com.google.android.gms:play-services-ads:23.6.0'
-    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
     implementation 'com.inmobi.monetization:inmobi-ads-kotlin:11.6.0'
     // Torrent engine. The phone libraries are separate files; the 64-bit PC one is only for the emulator tests.
     implementation 'org.libtorrent4j:libtorrent4j:2.1.0-39'

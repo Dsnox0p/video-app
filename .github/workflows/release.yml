@@ -54,12 +54,14 @@ jobs:
             if unzip -p "$APK" "$d" | strings | grep -q "Lcom/dsnox/aurix/Wallet;"; then echo "Class names are still readable in $d"; exit 1; fi
           done
           echo "Class names are hidden."
-          echo "Real AdMob id found in dex files:"
-          for d in $(unzip -Z1 "$APK" | grep '^classes.*\.dex$'); do unzip -p "$APK" "$d" | strings | grep -c "ca-app-pub-2753919919349152" || true; done
-          # The ads library itself contains Google's test id as text, so look at the id the app really uses.
-          "$AAPT2" dump xmltree --file AndroidManifest.xml "$APK" | grep -o "ca-app-pub-[0-9]*~[0-9]*" | tee "$RUNNER_TEMP/appid.txt"
-          grep -q "ca-app-pub-2753919919349152~5622744068" "$RUNNER_TEMP/appid.txt"
-          if grep -q "3940256099942544" "$RUNNER_TEMP/appid.txt"; then echo "The release uses the Google test app id"; exit 1; fi
+          # The InMobi account id must be inside the release code, and the old Google ads library must be gone.
+          found=0
+          for d in $(unzip -Z1 "$APK" | grep '^classes.*\.dex$'); do
+            if unzip -p "$APK" "$d" | strings | grep -q "d6a2d1e432aa4d588195342d419aa8a0"; then found=1; fi
+            if unzip -p "$APK" "$d" | strings | grep -q "com/google/android/gms/ads/"; then echo "Google ads code is still in $d"; exit 1; fi
+          done
+          if [ "$found" != 1 ]; then echo "The InMobi account id is missing from the release"; exit 1; fi
+          echo "InMobi account id is in the release."
       - name: Publish
         run: |
           VERSION=$(grep -o "versionName '[^']*'" app/build.gradle | cut -d"'" -f2)

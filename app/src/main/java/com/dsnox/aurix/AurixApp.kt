@@ -9,7 +9,6 @@ import android.os.SystemClock
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.decode.VideoFrameDecoder
-import com.google.android.gms.ads.MobileAds
 
 class AurixApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
@@ -41,16 +40,7 @@ class AurixApp : Application(), ImageLoaderFactory {
                 handler.removeCallbacks(beat)
                 handler.post(beat)
             }
-            if (visible++ > 0 || rotating) return
-            val main = activity is MainActivity || activity is MusicActivity ||
-                activity is DownloadsActivity || activity is MeActivity
-            if (!main) return
-            val cold = leftAt == 0L
-            val away = if (cold) 0 else SystemClock.elapsedRealtime() - leftAt
-            // Posted so that ad work never runs inside the screen's own start-up.
-            Handler(Looper.getMainLooper()).post {
-                if (!activity.isFinishing && !activity.isDestroyed) Ads.appOpen(activity, away, cold)
-            }
+            visible++
         }
 
         override fun onActivityStopped(activity: Activity) {

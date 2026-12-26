@@ -12,8 +12,6 @@ import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import coil.request.videoFrameMillis
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
 
 sealed class Item {
     /** Any custom block such as the history strip or the tabs. */
@@ -90,7 +88,7 @@ class FeedAdapter(
         val frame = adViews.getOrPut(slot) {
             FrameLayout(c).apply {
                 setPadding(0, c.dp(8), 0, c.dp(8))
-                Ads.banner(activity, this, AdSize.MEDIUM_RECTANGLE)
+                Ads.banner(activity, this, Ads.MEDIUM)
             }
         }
         (frame.parent as? ViewGroup)?.removeView(frame)
