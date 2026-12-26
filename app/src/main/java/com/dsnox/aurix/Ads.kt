@@ -62,6 +62,13 @@ object Ads {
     }
 
     private fun id(text: String) = text.toLongOrNull()
+
+    /** The last thing the ad network told us. Shown in About so that a missing ad can be explained. */
+    @Volatile var lastResult = "no ad asked for yet"
+
+    fun statusLine() = (if (inmobi) "InMobi" else if (testAds) "Google test ads" else "Google") +
+        " · " + (if (ready) "started" else "not started") + " · " + lastResult
+
     private var imInterstitial: InMobiInterstitial? = null
     private var imLoadingInterstitial = false
 
@@ -82,10 +89,12 @@ object Ads {
             override fun onAdLoadSucceeded(ad: InMobiInterstitial, info: AdMetaInfo) {
                 imLoadingInterstitial = false
                 imInterstitial = ad
+                lastResult = "full-screen ad loaded"
             }
 
             override fun onAdLoadFailed(ad: InMobiInterstitial, status: InMobiAdRequestStatus) {
                 imLoadingInterstitial = false
+                lastResult = "full-screen failed: ${status.statusCode} ${status.message}"
             }
 
             override fun onAdDisplayed(ad: InMobiInterstitial, info: AdMetaInfo) = Backend.adShown(activity)
@@ -189,6 +198,15 @@ object Ads {
         } else if (holder.childCount == 0 && inmobi) {
             val placement = id(BuildConfig.INMOBI_BANNER) ?: return
             val view = InMobiBanner(activity, placement)
+            view.setListener(object : com.inmobi.ads.listeners.BannerAdEventListener() {
+                override fun onAdLoadSucceeded(ad: InMobiBanner, info: AdMetaInfo) {
+                    lastResult = "banner loaded"
+                }
+
+                override fun onAdLoadFailed(ad: InMobiBanner, status: InMobiAdRequestStatus) {
+                    lastResult = "banner failed: ${status.statusCode} ${status.message}"
+                }
+            })
             holder.addView(view, FrameLayout.LayoutParams(size.getWidthInPixels(activity),
                 size.getHeightInPixels(activity), android.view.Gravity.CENTER))
             view.load()
@@ -311,6 +329,7 @@ object Ads {
 
             override fun onAdLoadFailed(ad: InMobiInterstitial, status: InMobiAdRequestStatus) {
                 loadingRewarded = false
+                lastResult = "rewarded failed: ${status.statusCode} ${status.message}"
                 toast(activity, "No ad available. Check your internet and try again")
             }
 

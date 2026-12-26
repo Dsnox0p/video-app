@@ -37,6 +37,7 @@ object Consent {
                 com.inmobi.sdk.InMobiSdk.init(app, BuildConfig.INMOBI_ACCOUNT, consent,
                     object : com.inmobi.sdk.SdkInitializationListener {
                         override fun onInitializationComplete(error: Error?) {
+                            Ads.lastResult = if (error == null) "InMobi started" else "InMobi start failed: ${error.message}"
                             if (error == null) Ads.sdkReady()
                         }
                     })

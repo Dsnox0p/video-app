@@ -169,6 +169,7 @@ class SettingsActivity : ComponentActivity() {
                 }
             }
         })
+        content.addView(note("Ads: ${Ads.statusLine()}").apply { gravity = android.view.Gravity.CENTER })
         content.addView(label("Nova Player is a free video and music player with gestures, subtitles, background " +
             "play, playlists, a private folder, and themes. It is supported by ads. Invite friends to " +
             "earn ad-free VIP days.", 15f).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
