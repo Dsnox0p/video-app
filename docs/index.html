@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nova Player: All in one player</title>
+<meta name="description" content="Free video player, music player, DJ mode, downloader and private folder in one Android app.">
+<meta name="theme-color" content="#0F0F10">
+<link rel="icon" type="image/png" sizes="192x192" href="site/icon-192.png">
+<link rel="apple-touch-icon" href="site/apple-touch-icon.png">
+<link rel="preload" href="site/archivo-black.woff" as="font" type="font/woff" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nova Player">
+<meta property="og:title" content="Nova Player: All in one player">
+<meta property="og:description" content="Video, music, DJ mode, downloader and a private folder. Free for Android.">
+<meta property="og:url" content="https://dsnox0p.github.io/video-app/">
+<meta property="og:image" content="https://dsnox0p.github.io/video-app/share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nova Player screens: video, music, DJ mode, downloader and private folder. All in one player.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nova Player: All in one player">
+<meta name="twitter:description" content="Video, music, DJ mode, downloader and a private folder. Free for Android.">
+<meta name="twitter:image" content="https://dsnox0p.github.io/video-app/share.jpg">
+<style>
+@font-face{font-family:"Archivo Black";src:url(site/archivo-black.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"DM Sans";src:url(site/dmsans.woff) format("woff");font-weight:400 700;font-display:swap}
+:root{
+  /* The same colours as the app: Nova (plain) and Nova Premium (aurora) */
+  --deep:#0F0F10; --card:#1C1C1F; --paper:#F2F2F4;
+  --leaf:#2ECC71; --aurora:#2EF2B0; --coin:#F2C14E; --mist:#A3A3AB; --moss:#7C7C85;
+  --line-d:#2A2A2E; --line-l:#2A2A2E;
+  --display:"Archivo Black","Arial Black",Impact,system-ui,sans-serif;
+  --text:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --s:1; --cx:50%;
+}
+@media (min-width:900px){:root{--s:1.2;--cx:60%}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--deep);color:var(--paper);font:400 1.0625rem/1.55 var(--text)}
+img{display:block;max-width:100%}
+a{color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+:focus-visible{outline:3px solid var(--coin);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:-.02em;margin:0}
+
+/* Buttons */
+.btn{display:inline-block;background:var(--leaf);color:#04140C;font:700 1.0625rem/1 var(--text);padding:17px 26px;border-radius:14px;text-decoration:none;border:0;cursor:pointer;transition:transform .15s,background .15s}
+.btn:hover{background:#5BE08F}
+.btn:active{transform:scale(.98)}
+.btn.small{padding:11px 16px;font-size:.9375rem;border-radius:11px}
+.link{font-weight:700;text-decoration:none;border-bottom:2px solid currentColor;padding-bottom:2px}
+
+/* Top bar */
+.top{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:400 1.25rem/1 var(--display);letter-spacing:-.01em}
+.brand img{width:36px;height:36px;border-radius:9px}
+
+/* Hero */
+.hero{background:radial-gradient(120% 80% at 80% 0%,#0B3B3A 0%,#04121A 55%,var(--deep) 100%);overflow:hidden}
+.hero-grid{display:grid;gap:8px;padding-top:28px}
+h1{font-size:clamp(3.1rem,13vw,6.4rem);line-height:.92}
+.lede{font-size:1.1875rem;color:var(--mist);max-width:32ch;margin:20px 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center}
+.facts{color:var(--mist);font-size:.9375rem;margin:16px 0 0}
+.stage{position:relative;height:calc(300px + 140px*var(--s));margin-top:24px}
+.rings{position:absolute;left:var(--cx);bottom:calc(-150px*var(--s));width:calc(520px*var(--s));height:calc(520px*var(--s));transform:translateX(-50%);border-radius:50%;
+  background:repeating-radial-gradient(circle,transparent 0 17px,rgba(46,242,176,.14) 17px 18px);
+  -webkit-mask-image:radial-gradient(circle,#000 25%,transparent 70%);mask-image:radial-gradient(circle,#000 25%,transparent 70%)}
+.ph{position:absolute;bottom:calc(-40px*var(--s));height:calc(330px*var(--s));width:auto;filter:drop-shadow(0 20px 28px rgba(0,0,0,.5))}
+.ph.mid{height:calc(400px*var(--s));left:var(--cx);transform:translateX(-50%);z-index:2;bottom:calc(-30px*var(--s))}
+.ph.l{left:calc(var(--cx) - 215px*var(--s));transform:rotate(-7deg);transform-origin:bottom center}
+.ph.r{left:calc(var(--cx) + 53px*var(--s));transform:rotate(7deg);transform-origin:bottom center}
+@media (min-width:900px){
+  .hero-grid{grid-template-columns:1.05fr 1fr;align-items:center;gap:40px;padding-top:56px}
+  .stage{height:calc(420px + 150px);margin-top:0;align-self:end}
+}
+
+/* What's inside */
+.inside{background:var(--deep);color:var(--paper);padding:72px 0 80px}
+.inside h2,.install h2{font-size:clamp(2rem,6vw,3.2rem);line-height:1;margin-bottom:34px}
+.inside-grid{display:grid;gap:30px}
+.device{position:relative;height:440px;order:-1;display:flex;justify-content:center}
+.device::before{content:"";position:absolute;inset:6% 4%;border-radius:50%;background:radial-gradient(circle,rgba(46,242,176,.26),rgba(46,242,176,0) 68%)}
+.device img{position:absolute;top:0;height:100%;width:auto;opacity:0;transition:opacity .25s;filter:drop-shadow(0 18px 26px rgba(0,0,0,.55))}
+.device img.on{opacity:1}
+.tabs{display:grid;gap:0}
+.tab{all:unset;display:block;cursor:pointer;padding:18px 0 18px 20px;border-left:4px solid var(--line-l);box-sizing:border-box}
+.tab:focus-visible{outline:3px solid var(--coin);outline-offset:2px}
+.tab h3{font-size:1.5rem;color:var(--moss);transition:color .2s}
+.tab p{margin:8px 0 0;max-width:44ch;display:none;color:var(--mist)}
+.tab[aria-selected=true]{border-left-color:var(--leaf)}
+.tab[aria-selected=true] h3{color:var(--paper)}
+.tab[aria-selected=true] p{display:block}
+@media (min-width:900px){
+  .inside-grid{grid-template-columns:1fr 1fr;align-items:center;gap:70px}
+  .device{order:0;height:560px}
+}
+
+/* Invite */
+.invite{background:var(--card);padding:72px 0 80px;border-top:1px solid var(--line-d)}
+.invite h2{font-size:clamp(2rem,6vw,3.2rem);line-height:1;margin-bottom:18px}
+.invite p{color:var(--mist);max-width:46ch;margin:0 0 12px}
+.invite p strong{color:var(--paper)}
+.ladder{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:22px 12px;position:relative}
+.ladder li{border-top:2px solid var(--line-d);padding-top:12px;position:relative}
+.ladder li::before{content:"";position:absolute;top:-6px;left:0;width:10px;height:10px;border-radius:50%;background:var(--coin)}
+.ladder b{display:block;font:400 1.75rem/1 var(--display);color:var(--coin)}
+.ladder span{color:var(--mist);font-size:.9375rem}
+@media (min-width:700px){.ladder{grid-template-columns:repeat(6,1fr)}}
+
+/* Install */
+.install{background:var(--deep);color:var(--paper);padding:72px 0 80px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:26px;counter-reset:step}
+.steps li{position:relative;padding-left:64px;max-width:62ch}
+.steps li::before{counter-increment:step;content:counter(step);position:absolute;left:0;top:-4px;font:400 2.75rem/1 var(--display);color:var(--leaf);-webkit-text-stroke:0}
+.steps h3{font-size:1.25rem;margin-bottom:6px}
+.steps p{margin:0;color:var(--mist)}
+.verify{margin-top:30px;max-width:62ch;border-top:1px solid var(--line-l);padding-top:14px;color:var(--mist)}
+.verify summary{cursor:pointer;font-weight:700;color:var(--paper)}
+.verify code{display:block;margin-top:10px;word-break:break-all;font:500 .8125rem/1.5 ui-monospace,Menlo,Consolas,monospace;color:var(--paper)}
+@media (min-width:900px){.steps{grid-template-columns:repeat(3,1fr);gap:40px}.steps li{padding-left:0;padding-top:58px}.steps li::before{top:0}}
+
+/* FAQ */
+.faq{padding:72px 0 30px}
+.faq h2{font-size:clamp(2rem,6vw,3.2rem);line-height:1;margin-bottom:26px}
+.faq details{border-top:1px solid var(--line-d);padding:18px 0;max-width:760px}
+.faq details:last-of-type{border-bottom:1px solid var(--line-d)}
+.faq summary{cursor:pointer;font-weight:700;font-size:1.125rem;list-style:none;display:flex;justify-content:space-between;gap:16px}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:400 1.5rem/1 var(--display);color:var(--leaf);transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{margin:12px 0 0;color:var(--mist);max-width:62ch}
+
+
+/* Header menu */
+.menu{display:none}
+@media (min-width:900px){.menu{display:flex;gap:30px;font-weight:700;color:var(--mist)}.menu a{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent}.menu a:hover{color:var(--paper);border-bottom-color:var(--leaf)}}
+
+/* Screenshots */
+.gallery{background:var(--card);padding:72px 0 64px;border-top:1px solid var(--line-d)}
+.gallery h2{font-size:clamp(2rem,6vw,3.2rem);line-height:1;margin-bottom:14px}
+.gallery .lede{margin:0 0 30px;max-width:46ch}
+.strip{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 20px 22px;margin:0 -20px;scrollbar-width:thin;scrollbar-color:var(--line-d) transparent;-webkit-overflow-scrolling:touch}
+.strip img{flex:0 0 auto;width:min(72vw,290px);height:auto;aspect-ratio:9/16;border-radius:22px;scroll-snap-align:start;border:1px solid var(--line-d);background:var(--deep)}
+.strip:focus-visible{outline-offset:-3px}
+.strip-nav{display:none}
+@media (min-width:900px){
+  .strip{padding-left:0;padding-right:0;margin:0}
+  .strip img{width:270px}
+  .strip-nav{display:flex;gap:10px;margin-top:6px}
+  .strip-nav button{all:unset;cursor:pointer;width:46px;height:46px;border-radius:50%;border:1px solid var(--line-d);display:grid;place-items:center;font:700 1.5rem/1 var(--text);color:var(--paper)}
+  .strip-nav button:hover{border-color:var(--leaf);color:var(--leaf)}
+  .strip-nav button:focus-visible{outline:3px solid var(--coin);outline-offset:3px}
+}
+
+/* Closing call to action */
+.closer{background:radial-gradient(120% 150% at 85% 0%,#0B3B3A 0%,#04121A 60%,var(--deep) 100%);padding:84px 0 92px;border-top:1px solid var(--line-d)}
+.closer h2{font-size:clamp(2.2rem,7vw,4rem);line-height:.98;margin-bottom:18px}
+.closer p{color:var(--mist);margin:0 0 26px;max-width:46ch}
+
+/* Footer */
+footer{padding:40px 0 110px;color:var(--mist);font-size:.9375rem}
+.social{display:none;flex-wrap:wrap;gap:10px;margin-bottom:26px}
+.social.has{display:flex}
+.social a{border:1px solid var(--line-d);border-radius:999px;padding:9px 16px;text-decoration:none;font-weight:700;color:var(--paper)}
+.social a:hover{border-color:var(--leaf)}
+.fine{display:flex;flex-wrap:wrap;gap:8px 22px}
+.fine a{color:var(--paper)}
+
+/* Mobile download bar */
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(15,15,16,.94);border-top:1px solid var(--line-d);transform:translateY(110%);transition:transform .25s;z-index:9}
+.dock.show{transform:none}
+.dock .btn{display:block;text-align:center}
+@media (min-width:900px){.dock{display:none}footer{padding-bottom:50px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <a class="brand" href="./"><img src="site/icon-192.png" width="36" height="36" alt="">Nova Player</a>
+      <nav class="menu" aria-label="Sections"><a href="#inside">Features</a><a href="#screens">Screenshots</a><a href="#install">Install</a><a href="#faq">Questions</a></nav>
+      <a class="btn small" id="get-top" href="nova-player.apk" download="Nova-Player.apk">Download</a>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <h1>All in one player.</h1>
+        <p class="lede">Watch videos, play music, mix with DJ mode, download files and hide private ones. Free for Android.</p>
+        <div class="cta">
+          <a class="btn" id="get" href="nova-player.apk" download="Nova-Player.apk">Download for Android</a>
+          <a class="link" href="#inside">See what's inside</a>
+        </div>
+        <p class="facts" id="facts">Needs Android 8.0 or newer. No sign-up.</p>
+      </div>
+      <div class="stage" aria-hidden="true">
+        <div class="rings"></div>
+        <img class="ph l" src="site/ph-video.webp" alt="" width="560" height="1096">
+        <img class="ph r" src="site/ph-dl.webp" alt="" width="560" height="1096">
+        <img class="ph mid" src="site/ph-dj.webp" alt="" width="560" height="1096">
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="inside" id="inside">
+  <div class="wrap">
+    <h2>What's inside</h2>
+    <div class="inside-grid">
+      <div class="device" aria-hidden="true">
+        <img class="on" data-k="video" src="site/ph-video.webp" alt="" width="560" height="1096" loading="lazy">
+        <img data-k="music" src="site/ph-music.webp" alt="" width="560" height="1096" loading="lazy">
+        <img data-k="dj" src="site/ph-dj.webp" alt="" width="560" height="1096" loading="lazy">
+        <img data-k="dl" src="site/ph-dl.webp" alt="" width="560" height="1096" loading="lazy">
+        <img data-k="priv" src="site/ph-priv.webp" alt="" width="560" height="1096" loading="lazy">
+      </div>
+      <div class="tabs" role="tablist" aria-label="Nova Player features">
+        <button class="tab" role="tab" data-k="video" aria-selected="true"><h3>Video player</h3><p>Swipe to change volume, brightness and position. Add subtitles, change the speed, or keep the sound playing with the screen off.</p></button>
+        <button class="tab" role="tab" data-k="music" aria-selected="false"><h3>Music player</h3><p>Playlists, a spinning disc with a beat ring, an equalizer and a sleep timer.</p></button>
+        <button class="tab" role="tab" data-k="dj" aria-selected="false"><h3>DJ mode</h3><p>Bass, treble, echo, surround and a loudness boost, made for Bluetooth speakers.</p></button>
+        <button class="tab" role="tab" data-k="dl" aria-selected="false"><h3>Downloads</h3><p>Paste a link, a magnet link or a torrent file, or use the built-in browser. When a video finishes, it plays inside Nova.</p></button>
+        <button class="tab" role="tab" data-k="priv" aria-selected="false"><h3>Private folder</h3><p>Move videos into a folder that opens only with your PIN or fingerprint.</p></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="gallery" id="screens">
+  <div class="wrap">
+    <h2>See it in action</h2>
+    <p class="lede">Real screens from the app. Swipe to see them all.</p>
+    <div class="strip" id="strip" tabindex="0" role="region" aria-label="Nova Player screenshots">
+      <img src="site/shot-1.webp" alt="Every video, one tap away" width="720" height="1280" loading="lazy">
+      <img src="site/shot-2.webp" alt="Play it your way: speed, subtitles, lock" width="720" height="1280" loading="lazy">
+      <img src="site/shot-3.webp" alt="Your music, well kept" width="720" height="1280" loading="lazy">
+      <img src="site/shot-4.webp" alt="DJ mode for your speaker" width="720" height="1280" loading="lazy">
+      <img src="site/shot-5.webp" alt="Download links and torrents" width="720" height="1280" loading="lazy">
+      <img src="site/shot-6.webp" alt="Keep private videos private" width="720" height="1280" loading="lazy">
+      <img src="site/shot-7.webp" alt="Save the sound of any video" width="720" height="1280" loading="lazy">
+      <img src="site/shot-8.webp" alt="Make it yours: Nova and Nova Premium" width="720" height="1280" loading="lazy">
+      <img src="site/shot-9.webp" alt="Invite friends, get free VIP" width="720" height="1280" loading="lazy">
+    </div>
+    <div class="strip-nav"><button type="button" id="prev" aria-label="Previous screenshots">&lsaquo;</button><button type="button" id="next" aria-label="Next screenshots">&rsaquo;</button></div>
+  </div>
+</section>
+
+<section class="invite" id="invite">
+  <div class="wrap">
+    <h2>Invite friends,<br>get VIP days</h2>
+    <p>Share your invite code from the app. Every friend who joins with it gives you <strong>one day of VIP</strong>, up to a full year.</p>
+    <p>Your friend starts with <strong>12 hours of VIP</strong>. VIP means no ads and the Premium theme.</p>
+    <ol class="ladder" aria-label="VIP days you earn">
+      <li><b>1</b><span>friend, 1 day</span></li>
+      <li><b>5</b><span>friends, 5 days</span></li>
+      <li><b>10</b><span>friends, 10 days</span></li>
+      <li><b>30</b><span>friends, 30 days</span></li>
+      <li><b>100</b><span>friends, 100 days</span></li>
+      <li><b>365</b><span>friends, 1 year</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap">
+    <h2>Install in three steps</h2>
+    <ol class="steps">
+      <li><h3>Download the file</h3><p>Tap Download at the top of this page. The file is about 35 MB, so use Wi-Fi if you can.</p></li>
+      <li><h3>Open it and allow the install</h3><p>Android may say the file comes from outside Google Play. That is normal for an app installed from a website. Allow installs from your browser or Files app, just for this install.</p></li>
+      <li><h3>Open Nova Player</h3><p>Let it see your videos and music, and you are ready to play.</p></li>
+    </ol>
+    <details class="verify" id="verify" hidden>
+      <summary>Check that the file is unchanged</summary>
+      <code id="sha"></code>
+    </details>
+  </div>
+</section>
+
+<section class="faq" id="faq">
+  <div class="wrap">
+    <h2>Questions</h2>
+    <details><summary>Is Nova Player free?</summary><p>Yes. You do not pay and you do not need an account.</p></details>
+    <details><summary>Which phones can run it?</summary><p>Phones with Android 8.0 or newer.</p></details>
+    <details><summary>What does Nova Player send to a server?</summary><p>Your videos, music, downloads and private folder stay on your phone. Nova sends only an anonymous ID, the app version, the phone language and your invite code, so that invites and updates work. The privacy policy has the details.</p></details>
+    <details><summary>Can I download any video?</summary><p>Download only what you have the right to download. Nova does not get around copy protection or a website's limits.</p></details>
+    <details><summary>How do I update?</summary><p>Open this page again and install the newest file over the old one. Your videos and settings stay.</p></details>
+  </div>
+</section>
+<section class="closer" id="download">
+  <div class="wrap">
+    <h2>Ready when you are.</h2>
+    <p id="facts2">Needs Android 8.0 or newer. No sign-up.</p>
+    <a class="btn" id="get2" href="nova-player.apk" download="Nova-Player.apk">Download for Android</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav class="social" id="social" aria-label="Nova Player on social media"></nav>
+    <div class="fine">
+      <span>&copy; 2026 Nova Player</span>
+      <a href="privacy.html">Privacy policy</a>
+    </div>
+  </div>
+</footer>
+
+<div class="dock" id="dock"><a class="btn" id="get-dock" href="nova-player.apk" download="Nova-Player.apk">Download for Android</a></div>
+
+<noscript><style>.dock{display:none}</style></noscript>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+
+  // The Download buttons: the app file next to this page.
+  var buttons = [$("get"), $("get-top"), $("get-dock"), $("get2")];
+  function applyRelease(version, mb, url, sha, local) {
+    buttons.forEach(function (b, n) {
+      b.href = url;
+      if (local) b.setAttribute("download", "Nova-Player.apk");
+      if (n !== 1) b.textContent = "Download Nova Player " + version;
+    });
+    var line = "Version " + version + ". " + mb + " MB. Needs Android 8.0 or newer. No sign-up.";
+    $("facts").textContent = line; $("facts2").textContent = line;
+    if (sha) { $("sha").textContent = "SHA-256: " + sha; $("verify").hidden = false; }
+  }
+  // The file sits on this website: version.json (written with each new version) says which version it is.
+  fetch("version.json?t=" + Date.now())
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (v) { applyRelease(v.versionName, Math.round(v.size / 1000000), "nova-player.apk", v.sha256, true); })
+    .catch(function () {});
+
+  // Screenshots: the two arrows scroll the strip.
+  var strip = $("strip");
+  function scrollStrip(d) { strip.scrollBy({left: d * 580, behavior: "smooth"}); }
+  $("prev").addEventListener("click", function () { scrollStrip(-1); });
+  $("next").addEventListener("click", function () { scrollStrip(1); });
+
+  // Feature tabs swap the phone.
+  var tabs = [].slice.call(document.querySelectorAll(".tab")), shots = [].slice.call(document.querySelectorAll(".device img"));
+  function show(k) {
+    tabs.forEach(function (t) { t.setAttribute("aria-selected", t.dataset.k === k ? "true" : "false"); });
+    shots.forEach(function (s) { s.classList.toggle("on", s.dataset.k === k); });
+  }
+  tabs.forEach(function (t) { t.addEventListener("click", function () { show(t.dataset.k); }); });
+
+  // Mobile download bar appears once the main button has scrolled away.
+  if ("IntersectionObserver" in window) {
+    new IntersectionObserver(function (e) { $("dock").classList.toggle("show", !e[0].isIntersecting); }).observe($("get"));
+  }
+
+  // Social links come from the admin panel, so they can change without editing this page.
+  var names = {telegram: "Telegram", youtube: "YouTube", instagram: "Instagram", website: "Website", donate: "Support Nova Player"};
+  fetch("https://firestore.googleapis.com/v1/projects/nova-player-9dcaa/databases/(default)/documents/config/app?key=AIzaSyBBFpMBnj1tpucDmonrBaaapFTcFUXUXj0")
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (doc) {
+      var box = $("social"), f = doc.fields || {};
+      Object.keys(names).forEach(function (k) {
+        var v = f[k] && f[k].stringValue ? f[k].stringValue.trim() : "";
+        if (!/^https?:\/\//i.test(v)) return;
+        var a = document.createElement("a");
+        a.href = v; a.textContent = names[k]; a.rel = "noopener"; box.appendChild(a);
+      });
+      if (box.children.length) box.classList.add("has");
+    }).catch(function () {});
+})();
+</script>
+</body>
+</html>
